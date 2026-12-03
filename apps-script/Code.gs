@@ -71,6 +71,67 @@ function slips_() {
 }
 function authFail_(res) { return out_({ ok: false, error: res === 'locked' ? 'locked' : 'bad' }); }
 
+/* ---------- 매월 자동 작업 ----------
+ * 매월 1일 이후 앱에 처음 접속하는 순간 한 번 실행됩니다.
+ *  1) 전달 급여명세서 생성 (일정표의 상담 횟수 기준, 이미 있는 명세서는 건드리지 않음)
+ *  2) 이번 달 일정표를 다음 달로 복사 (같은 주차·같은 요일, 보강·숫자 메모 제외, 중복 제외)
+ */
+const TZ = 'Asia/Seoul';
+function ymNow_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM'); }
+function addMonth_(y, k) { const p = y.split('-').map(Number), d = new Date(p[0], p[1] - 1 + k, 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function entries_() {
+  const sh = sh_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, COLS.length).getDisplayValues().filter(r => r[0]).map(r => { const o = {}; COLS.forEach((c, i) => o[c] = r[i]); return o; });
+}
+function genSlips_(ym) {
+  const all = slips_(), cards = {}, have = {};
+  all.forEach(s => { if (s.ym === 'card') cards[s.name] = s.rec; else have[s.name + '|' + s.ym] = 1; });
+  const ents = entries_().filter(e => e.date.indexOf(ym) === 0 && e.status !== '취소' && e.status !== '결석');
+  const pay = addMonth_(ym, 1).replace('-', '.') + '.10', rows = [], made = [];
+  Object.keys(cards).forEach(name => {
+    if (have[name + '|' + ym]) return;
+    const card = cards[name], items = card.items.map(i => Object.assign({}, i, { c: i.fx || 0 }));
+    ents.filter(e => e.counselor === name).forEach(e => {
+      const memo = e.memo || '';
+      let it = items.find(i => (i.kw || []).some(k => memo.indexOf(k) >= 0));
+      if (!it) it = items.find(i => i.df);
+      if (it) it.c++;
+    });
+    const total = items.reduce((s, i) => s + i.u * i.p / 100 * i.c, 0);
+    if (!(total > 0)) return;
+    const rec = { name, ym, payDate: pay, birth: card.birth || '', since: card.since || '', items };
+    rows.push([name, ym, JSON.stringify(rec), new Date().toISOString()]);
+    made.push(name);
+  });
+  if (rows.length) { const sh = paySh_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 4).setNumberFormat('@').setValues(rows); }
+  return made;
+}
+function copyMonth_(from) {
+  const to = addMonth_(from, 1), ents = entries_(), key = e => [e.date, e.time, e.counselor, e.client].join('|');
+  const have = {}; ents.filter(e => e.date.indexOf(to) === 0).forEach(e => have[key(e)] = 1);
+  const p = to.split('-').map(Number), last = new Date(p[0], p[1], 0).getDate(), first = new Date(p[0], p[1] - 1, 1).getDay();
+  const rows = []; let seq = 0;
+  ents.filter(e => e.date.indexOf(from) === 0 && e.status !== '보강' && !/보강/.test(e.memo || '')).forEach(e => {
+    const q = e.date.split('-').map(Number), wd = new Date(q[0], q[1] - 1, q[2]).getDay();
+    const day = 1 + ((wd - first + 7) % 7) + Math.floor((q[2] - 1) / 7) * 7;
+    if (day > last) return;
+    const ne = { id: 'e' + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5), date: to + '-' + ('0' + day).slice(-2), time: e.time, client: e.client, counselor: e.counselor, type: e.type, status: '', memo: /^\d+$/.test(e.memo || '') ? '' : (e.memo || '') };
+    if (have[key(ne)]) return;
+    have[key(ne)] = 1;
+    rows.push(COLS.map(c => String(ne[c] == null ? '' : ne[c])));
+  });
+  if (rows.length) { const sh = sh_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, COLS.length).setNumberFormat('@').setValues(rows); }
+  return rows.length;
+}
+function monthly_() {
+  const props = PropertiesService.getScriptProperties(), cur = ymNow_();
+  if (props.getProperty('lastRun') === cur) return { skipped: true };
+  const r = { month: cur, slips: genSlips_(addMonth_(cur, -1)), copied: copyMonth_(cur) };
+  props.setProperty('lastRun', cur);
+  return r;
+}
+
 /* ---------- 일정 ---------- */
 function doGet(e) {
   if (!gate_(e && e.parameter && e.parameter.k)) return out_({ ok: false, error: 'auth' });
@@ -89,6 +150,7 @@ function doPost(e) {
     if (!gate_(b.k)) return out_({ ok: false, error: 'auth' });
     const op = b.op;
     if (op === 'gate') return out_({ ok: true });
+    if (op === 'monthly') return out_({ ok: true, r: monthly_() });
 
     /* --- 급여명세서 --- */
     if (op === 'ps_me') {

@@ -269,7 +269,7 @@ function guard(p){return p.catch(e=>{toast('저장하지 못했습니다: '+(e&&
 function toast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#3a3530;color:#fff;padding:10px 18px;border-radius:12px;z-index:300';document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 
 async function init(){
- if(SHEET_URL){if(!K){gateShow();return}await sheetLoad(true);if(K&&!window._iv)window._iv=setInterval(()=>sheetLoad(false),8000);return}
+ if(SHEET_URL){if(!K){gateShow();return}await sheetLoad(true);if(K&&!window._iv)window._iv=setInterval(()=>sheetLoad(false),8000);if(K)monthlyKick();return}
  let timer=setTimeout(()=>{if(mode==='loading'){fallbackLocal()}},10000);
  try{db=await claude.use('db')}catch(e){db=null}
  if(!db){clearTimeout(timer);fallbackLocal();return}
@@ -508,6 +508,11 @@ async function gateGo(){
 $('#gGo').addEventListener('click',gateGo);
 $('#gPin').addEventListener('keydown',e=>{if(e.key==='Enter')gateGo()});
 
+/* 매월 1일 이후 첫 접속 시 서버가 전달 명세서 생성 + 다음 달 일정 복사 (하루 한 번만 확인) */
+async function monthlyKick(){
+ const d=new Date().toISOString().slice(0,10);if(localStorage.getItem('sage_mk')===d)return;
+ try{const r=await payApi({op:'monthly'});if(r.ok){localStorage.setItem('sage_mk',d);if(r.r&&r.r.copied)sheetLoad(false)}}catch(e){}
+}
 /* ===== 급여명세서 ===== */
 const PM={step:'login',name:'',slips:[],ym:'',adm:null,f:null,msg:'',tm:0};
 const n0=n=>Math.round(+n||0).toLocaleString('ko-KR');
@@ -572,7 +577,7 @@ function payRender(){
 function blankForm(name,y){
  const a=PM.adm,sl=a.slips.find(s=>s.name===name&&s.ym===y),cd=a.cards[name];
  if(sl)return JSON.parse(JSON.stringify(sl));
- const items=cd?cd.items.map(i=>({...i,c:i.n==='청소용역'?10:0})):[]; /* 청소용역은 매달 10회 고정 */
+ const items=cd?cd.items.map(i=>({...i,c:i.fx||(i.n==='청소용역'?10:0)})):[]; /* 청소용역은 매달 10회 고정 */
  return{name,ym:y,payDate:payDefault(y),birth:cd?.birth||'',since:cd?.since||'',items};
 }
 function adminRender(b,head){
@@ -624,7 +629,7 @@ async function payAct(a,el){
  else if(a==='delitem'){PM.f.items.splice(+el.dataset.i,1);payRender()}
  else if(a==='saveslip'){
   const f=PM.f;if(!/^\d{4}-\d{2}$/.test(f.ym)){toast('월을 선택해 주세요');return}
-  const rec={...f,items:f.items.map(i=>({n:String(i.n).trim()||'항목',u:+i.u||0,p:+i.p||0,t:i.t===0?0:1,c:+i.c||0}))};
+  const rec={...f,items:f.items.map(i=>({...i,n:String(i.n).trim()||'항목',u:+i.u||0,p:+i.p||0,t:i.t===0?0:1,c:+i.c||0}))};
   const card={name:f.name,ym:'card',birth:f.birth,since:f.since,items:rec.items.map(i=>({...i,c:0}))};
   el.disabled=true;const r=await payApi({op:'ps_save',pin:PM.apin,recs:[rec,card]});el.disabled=false;
   if(r.ok){await adminReload();PM.f=blankForm(f.name,f.ym);PM.msg='저장했어요 ✓';payRender();setTimeout(()=>{PM.msg='';const e=$('#aMsg');if(e)e.textContent=''},2500)}else toast('저장하지 못했습니다: '+(r.error||''));
