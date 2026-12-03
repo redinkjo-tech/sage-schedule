@@ -140,6 +140,8 @@ aside{width:290px;background:none;border:none;padding:0;height:auto;position:sta
 .tg{border-radius:0 0 24px 24px;max-height:calc(100vh - 170px)}.cal{border-radius:0 0 24px 24px}.card{border-radius:0 0 24px 24px}
 .dh{background:#f7f3f6}
 @media(max-width:1100px){.shell{flex-wrap:wrap}aside{width:100%;order:3}.wrap{order:2;width:100%;flex:none}.tg{max-height:none}}
+aside{width:200px}.scard{padding:14px 12px;border-radius:20px}.scard .ck{gap:7px;padding:7px 4px}.scard .ck .n{padding:0 7px}
+@media(max-width:1100px){aside{width:100%}}
 </style>
 </head>
 <body>
@@ -323,7 +325,7 @@ function sideHtml(){
  const all=COUNSELORS.every(c=>ui.sel.has(c.name));
  return `<div class="scard"><div class="sh">👩‍⚕️ 상담사</div><div class="hint" style="margin-bottom:6px">체크한 상담사의 일정만 표시돼요</div>
  <label class="ck all"><input type="checkbox" data-togall="1" ${all?'checked':''}><span class="nm">전체 선택</span></label>
- ${COUNSELORS.map(c=>`<label class="ck"><input type="checkbox" data-tog="${c.name}" ${ui.sel.has(c.name)?'checked':''} style="accent-color:${c.color}"><i style="background:${c.color}"></i><span class="nm">${c.name}<small>${c.role.replace('상담사 / ','')}</small></span><span class="n">${cnt[c.name]||0}</span></label>`).join('')}</div>`;
+ ${COUNSELORS.map(c=>`<label class="ck"><input type="checkbox" data-tog="${c.name}" ${ui.sel.has(c.name)?'checked':''} style="accent-color:${c.color}"><span class="nm">${c.name}<small>${c.role.replace('상담사 / ','')}</small></span><span class="n">${cnt[c.name]||0}</span></label>`).join('')}</div>`;
 }
 function rangeEntriesAll(){const sv=ui.sel;ui.sel=new Set(COUNSELORS.map(c=>c.name));const r=rangeEntries();ui.sel=sv;return r}
 /* ===== 목록 보기 ===== */
