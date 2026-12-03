@@ -572,7 +572,7 @@ function payRender(){
 function blankForm(name,y){
  const a=PM.adm,sl=a.slips.find(s=>s.name===name&&s.ym===y),cd=a.cards[name];
  if(sl)return JSON.parse(JSON.stringify(sl));
- const items=cd?cd.items.map(i=>({...i,c:0})):[];
+ const items=cd?cd.items.map(i=>({...i,c:i.n==='청소용역'?10:0})):[]; /* 청소용역은 매달 10회 고정 */
  return{name,ym:y,payDate:payDefault(y),birth:cd?.birth||'',since:cd?.since||'',items};
 }
 function adminRender(b,head){
