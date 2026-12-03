@@ -186,21 +186,32 @@ const rateOf=n=>settings.rate[n]??settings.defaultRate;
 const fee=t=>settings.fees[t]??DEF_FEES[t]??0;
 
 /* ===== 저장소 (공유 DB, 불가하면 이 브라우저에만 저장) ===== */
+const SHEET_URL='';/* 구글 시트 연동 주소 (Apps Script 웹 앱 URL) */
+let pend=0;
+function sheetPost(body){pend++;return fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error||'시트 저장 실패')}).finally(()=>{pend--})}
+async function sheetLoad(first){
+ try{const r=await(await fetch(SHEET_URL+'?action=list&t='+Date.now())).json();if(!r.ok)throw new Error(r.error);
+  if(pend||$('#modal').classList.contains('on'))return;
+  const n=r.entries||[];if(first||JSON.stringify(n)!==JSON.stringify(entries)){entries=n;mode='sheet';render()}
+ }catch(e){if(first)fallbackLocal()}
+}
 const store={
  add(e){const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);e.id=id;
   if(db)return db.collection('entries').doc(id).set(e);
-  entries.push(e);localSave();render();return Promise.resolve();},
+  entries.push(e);localSave();render();return mode==='sheet'?guardSheet(sheetPost({op:'add',e})):Promise.resolve();},
  upd(id,p){if(db)return db.collection('entries').doc(id).update(p);
-  const e=entries.find(x=>x.id===id);Object.assign(e,p);localSave();render();return Promise.resolve();},
+  const e=entries.find(x=>x.id===id);Object.assign(e,p);localSave();render();return mode==='sheet'?guardSheet(sheetPost({op:'upd',id,p})):Promise.resolve();},
  del(id){if(db)return db.collection('entries').doc(id).delete();
-  entries=entries.filter(x=>x.id!==id);localSave();render();return Promise.resolve();},
+  entries=entries.filter(x=>x.id!==id);localSave();render();return mode==='sheet'?guardSheet(sheetPost({op:'del',id})):Promise.resolve();},
  saveSet(){if(db)return db.doc('settings/main').set(settings);localStorage.setItem('sage_set',JSON.stringify(settings));return Promise.resolve();}
 };
+function guardSheet(p){return p.catch(e=>{toast('시트에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요');sheetLoad(false)})}
 function localSave(){try{localStorage.setItem('sage_entries',JSON.stringify(entries))}catch(e){}}
 function guard(p){return p.catch(e=>{toast('저장하지 못했습니다: '+(e&&e.message||e))})}
 function toast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#3a3530;color:#fff;padding:10px 18px;border-radius:12px;z-index:300';document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 
 async function init(){
+ if(SHEET_URL){await sheetLoad(true);setInterval(()=>sheetLoad(false),8000);return}
  let timer=setTimeout(()=>{if(mode==='loading'){fallbackLocal()}},10000);
  try{db=await claude.use('db')}catch(e){db=null}
  if(!db){clearTimeout(timer);fallbackLocal();return}
@@ -223,7 +234,7 @@ function go(h){location.hash=h;}
 function render(){
  const v=vAll();
  $('#side').innerHTML=sideHtml();
- $('#app').innerHTML=(mode==='local'?'<div class="notice">⚠ 공유 저장소에 연결되지 않아 <b>이 브라우저에만</b> 저장되는 상태입니다. 상담사들과 함께 쓰려면 로그인된 상태로 링크를 열어 주세요.</div>':'')+v;
+ $('#app').innerHTML=(mode==='local'?'<div class="notice">⚠ 공유 저장소에 연결되지 않아 <b>이 브라우저에만</b> 저장되는 상태입니다. 상담사들과 함께 쓰려면 구글 시트 연동 주소를 설정해야 합니다.</div>':'')+v;
  bind();
 }
 
