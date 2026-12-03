@@ -186,7 +186,7 @@ const rateOf=n=>settings.rate[n]??settings.defaultRate;
 const fee=t=>settings.fees[t]??DEF_FEES[t]??0;
 
 /* ===== 저장소 (공유 DB, 불가하면 이 브라우저에만 저장) ===== */
-const SHEET_URL='';/* 구글 시트 연동 주소 (Apps Script 웹 앱 URL) */
+const SHEET_URL='https://script.google.com/macros/s/AKfycbwRFw0K_qp7fu7Rd_edUo_Kcwwx5NkvIebxwHNk1k10UoAf_XbHSYCZ--yjfUoGRSKD/exec';/* 구글 시트 연동 주소 (Apps Script 웹 앱 URL) */
 let pend=0;
 function sheetPost(body){pend++;return fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error||'시트 저장 실패')}).finally(()=>{pend--})}
 async function sheetLoad(first){
