@@ -157,7 +157,8 @@ const COUNSELORS=[
  {name:'최용건',role:'상담사',tags:['정신건강임상심리사 1급','청소년상담사 1급'],color:'#e0a43a'},
  {name:'조인주',role:'상담사',tags:['청소년상담사 1급','전문상담사 2급','임상심리사 2급','직업상담사 2급'],color:'#9b7fd1'},
  {name:'장정문',role:'상담사',tags:['가족상담사 2급','MBTI 일반강사','에니어그램 일반강사'],color:'#d9776a'},
- {name:'이수남',role:'상담사',tags:['정교사 2급','청소년상담사 2급','인지심리학전공'],color:'#4aa59a'}
+ {name:'이수남',role:'상담사',tags:['정교사 2급','청소년상담사 2급','인지심리학전공'],color:'#4aa59a'},
+ {name:'기타',role:'상담사 / 상담 외 일정',tags:[],color:'#8e95a3'}
 ];
 const CMAP=Object.fromEntries(COUNSELORS.map(c=>[c.name,c]));
 // 회기표 시트의 단가표
@@ -328,11 +329,11 @@ function rangeEntriesAll(){const sv=ui.sel;ui.sel=new Set(COUNSELORS.map(c=>c.na
 /* ===== 목록 보기 ===== */
 function listView(){
  const list=monthEntries(ym(ui.date)).filter(e=>ui.sel.has(e.counselor));
- const c=st=>list.filter(e=>st.includes(e.status)).length;
+ const sl=list.filter(e=>e.counselor!=='기타'),c=st=>sl.filter(e=>st.includes(e.status)).length;
  const rows=list.map(e=>{const d=new Date(e.date+'T00:00'),col=CMAP[e.counselor]?.color||'#999';return `<tr><td>${+e.date.slice(5,7)}/${+e.date.slice(8)}(${DOW[d.getDay()]})</td><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b>${e.memo?`<div class="hint">${esc(e.memo)}</div>`:''}</td><td><span style="color:${col};font-weight:700">● ${esc(e.counselor)}</span></td>
  <td><select class="st" data-act="status" data-id="${esc(e.id)}">${STATUS.map(s=>`<option ${s===e.status?'selected':''}>${s}</option>`).join('')}</select></td>
  <td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button> <button class="btn danger sm" data-act="del" data-id="${esc(e.id)}">삭제</button></td></tr>`}).join('');
- return `<div class="stats"><div class="stat"><small>이번 달 전체</small><div>${list.length}건</div></div><div class="stat"><small>완료(보강 포함)</small><div>${c(COUNTED)}건</div></div><div class="stat"><small>예정</small><div>${c(['예정'])}건</div></div><div class="stat"><small>결석·취소</small><div>${c(['결석','취소'])}건</div></div></div>
+ return `<div class="stats"><div class="stat"><small>이번 달 전체</small><div>${sl.length}건</div></div><div class="stat"><small>완료(보강 포함)</small><div>${c(COUNTED)}건</div></div><div class="stat"><small>예정</small><div>${c(['예정'])}건</div></div><div class="stat"><small>결석·취소</small><div>${c(['결석','취소'])}건</div></div></div>
  <div class="card" style="padding:6px;overflow-x:auto">${list.length?`<table><tr><th>날짜</th><th>시간</th><th>내담자</th><th>상담사</th><th>상태</th><th></th></tr>${rows}</table>`:'<div class="empty">표시할 상담이 없습니다. 상담사 선택과 달을 확인하거나 ‘＋ 내담자·일정 등록’을 눌러 보세요.</div>'}</div>`;
 }
 
@@ -346,7 +347,7 @@ function entryForm(e){
  const wd=new Date(d+'T00:00').getDay();
  return `<h2>${isNew?'내담자 · 일정 등록':'상담 수정'}</h2>
  <div class="field"><label>상담사</label><div class="chips" id="fWho">${COUNSELORS.map(c=>`<button type="button" class="chip ${(e.counselor||defWho())===c.name?'on':''}" style="--cc:${c.color}" data-v="${c.name}"><i style="background:${c.color}"></i>${c.name}</button>`).join('')}</div></div>
- <div class="grid2"><div class="field"><label>내담자 이름</label><input id="fClient" value="${esc(e.client||'')}" placeholder="예) 홍길동"></div><div class="field"><label>시간</label><input type="time" id="fTime" value="${e.time||'15:00'}"></div></div>
+ <div class="grid2"><div class="field"><label id="lCli">${(e.counselor||defWho())==='기타'?'일정 이름':'내담자 이름'}</label><input id="fClient" value="${esc(e.client||'')}" placeholder="예) 홍길동 (기타 일정은 예: 소방점검)"></div><div class="field"><label>시간</label><input type="time" id="fTime" value="${e.time||'15:00'}"></div></div>
  <div class="grid2"><div class="field"><label>${isNew?'첫 상담 날짜':'날짜'}</label><input type="date" id="fDate" value="${d}"></div><div class="field"><label>메모 (선택)</label><input id="fMemo" value="${esc(e.memo||'')}" placeholder="예) 초기, 보강, 발달"></div></div>
  ${isNew?`<label class="ck" style="background:#fdf1f4;border-radius:12px;margin:4px 0 8px"><input type="checkbox" id="fRep"><span class="nm"><b>매주 같은 요일·시간으로 한꺼번에 등록</b><small>정기 상담이면 체크하세요</small></span></label>
  <div id="repBox" style="display:none;border:1px dashed #f0b8c8;border-radius:12px;padding:12px;margin-bottom:10px">
@@ -378,7 +379,7 @@ function bind(){}
 document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-act],#fWho .chip,#fDays .chip');if(!el)return;
  if(el.closest('#fDays')){el.classList.toggle('on');updPrev();return}
- if(el.closest('#fWho')&&!el.dataset.act){document.querySelectorAll('#fWho .chip').forEach(c=>c.classList.toggle('on',c===el));return}
+ if(el.closest('#fWho')&&!el.dataset.act){document.querySelectorAll('#fWho .chip').forEach(c=>c.classList.toggle('on',c===el));$('#lCli').textContent=el.dataset.v==='기타'?'일정 이름':'내담자 이름';return}
  const a=el.dataset.act,v=el.dataset.v,id=el.dataset.id;
  if(el.tagName==='SELECT')return;
  if(a==='mprev'){ui.month=shiftMonth(ui.month,-1);render()}
@@ -399,15 +400,16 @@ document.addEventListener('click',async ev=>{
  else if(a==='save'){
   const who=document.querySelector('#fWho .chip.on')?.dataset.v,client=$('#fClient').value.trim(),date=$('#fDate').value,time=$('#fTime').value,memo=$('#fMemo').value.trim();
   if(!client||!date||!time){toast('이름·날짜·시간을 입력해 주세요');return}
+  const typ=who==='기타'?'기타':'아동일반';
   ui.who=who;
-  if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,date,time,client,memo,status:$('#fStatus').value}));closeModal()}
+  if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,type:typ,date,time,client,memo,status:$('#fStatus').value}));closeModal()}
   else{
    const rep=$('#fRep')?.checked,dates=rep?repDates():[date];
    if(!dates.length){toast('요일을 선택해 주세요');return}
    let n=0;
    for(const k of dates){
     if(entries.some(x=>x.date===k&&x.time===time&&x.counselor===who&&x.client===client))continue;
-    await guard(store.add({counselor:who,date:k,time,client,type:'아동일반',status:k<=dkey(today)?'완료':'예정',memo}));n++;
+    await guard(store.add({counselor:who,date:k,time,client,type:typ,status:k<=dkey(today)?'완료':'예정',memo}));n++;
    }
    toast(n+'건 등록했어요'+(n<dates.length?' (중복 '+(dates.length-n)+'건 제외)':''));
    if(el.dataset.keep){$('#fClient').value='';$('#fMemo').value='';$('#fClient').focus()}else closeModal();
