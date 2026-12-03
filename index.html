@@ -144,6 +144,7 @@ aside{width:200px}.scard{padding:14px 12px;border-radius:20px}.scard .ck{gap:7px
 @media(max-width:1100px){aside{width:100%}}
 .bd{display:inline-block;font-style:normal;font-size:10px;font-weight:700;line-height:1;padding:2px 7px;border-radius:999px;margin-left:5px;color:#fff;vertical-align:middle}
 .bd-보강{background:#3b9b6d}.bd-결석{background:#e08a2c}.bd-취소{background:#a0a6b1}
+@media(max-width:760px){.shell{padding:8px;gap:10px}aside{order:1!important;width:100%}.wrap{order:2!important}.scard{padding:10px 12px}summary.sh{cursor:pointer;list-style:none}summary.sh::-webkit-details-marker{display:none}.top{gap:8px;padding:10px}.sheet{padding:16px;border-radius:16px}.modal{padding:12px 8px}.seg button{padding:7px 8px}.btn{padding:10px 14px}.newbtn{padding:10px 16px}.tg{--tlw:44px}}
 </style>
 </head>
 <body>
@@ -183,7 +184,7 @@ const today=new Date();
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const ui={month:ym(today),who:localStorage.getItem('sage_who')||'',filter:'all',edit:null,day:null};
 if(!CMAP[ui.who])ui.who=COUNSELORS[0].name;
-ui.date=new Date(today);ui.view='week';ui.sel=new Set(COUNSELORS.map(c=>c.name));
+ui.date=new Date(today);ui.view=window.innerWidth<760?'day':'week';ui.sel=new Set(COUNSELORS.map(c=>c.name));
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
@@ -327,9 +328,10 @@ function monthCal(){
 function sideHtml(){
  const cnt={};rangeEntriesAll().forEach(e=>{cnt[e.counselor]=(cnt[e.counselor]||0)+1});
  const all=COUNSELORS.every(c=>ui.sel.has(c.name));
- return `<div class="scard"><div class="sh">👩‍⚕️ 상담사</div><div class="hint" style="margin-bottom:6px">체크한 상담사의 일정만 표시돼요</div>
+ const nw=window.innerWidth<760;
+ return `<div class="scard">${nw?`<details ${ui.sdOpen?'open':''} ontoggle="ui.sdOpen=this.open"><summary class="sh">👩‍⚕️ 상담사 <small style="font-weight:500;color:var(--mute)">(${ui.sel.size}/${COUNSELORS.length}명 선택)</small></summary>`:'<div class="sh">👩‍⚕️ 상담사</div>'}<div class="hint" style="margin-bottom:6px">체크한 상담사의 일정만 표시돼요</div>
  <label class="ck all"><input type="checkbox" data-togall="1" ${all?'checked':''}><span class="nm">전체 선택</span></label>
- ${COUNSELORS.map(c=>`<label class="ck"><input type="checkbox" data-tog="${c.name}" ${ui.sel.has(c.name)?'checked':''} style="accent-color:${c.color}"><span class="nm">${c.name}<small>${c.role.replace('상담사 / ','')}</small></span><span class="n">${cnt[c.name]||0}</span></label>`).join('')}</div>`;
+ ${COUNSELORS.map(c=>`<label class="ck"><input type="checkbox" data-tog="${c.name}" ${ui.sel.has(c.name)?'checked':''} style="accent-color:${c.color}"><span class="nm">${c.name}<small>${c.role.replace('상담사 / ','')}</small></span><span class="n">${cnt[c.name]||0}</span></label>`).join('')}${nw?'</details>':''}</div>`;
 }
 function rangeEntriesAll(){const sv=ui.sel;ui.sel=new Set(COUNSELORS.map(c=>c.name));const r=rangeEntries();ui.sel=sv;return r}
 /* ===== 목록 보기 ===== */
@@ -437,6 +439,7 @@ $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal
 document.addEventListener('input',e=>{if(e.target.id==='fCount')updPrev()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.target.id==='fClient')document.querySelector('[data-act="save"]:not([data-keep])')?.click()});
 
+let _nw=window.innerWidth<760;window.addEventListener('resize',()=>{const n=window.innerWidth<760;if(n!==_nw){_nw=n;render()}});
 render();init();
 </script>
 </body>
