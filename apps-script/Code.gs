@@ -1,22 +1,79 @@
-/* 세이지 일정표 - 구글 시트 연동 (Apps Script)
- * 시트의 [확장 프로그램 > Apps Script]에 붙여넣고 웹 앱으로 배포하세요. */
+/* 세이지 일정표 - 구글 시트 연동 + 급여명세서 (Apps Script)
+ *
+ * 이 파일의 SALT·INIT_HASH 값은 자리표시자입니다. 실제 값은 배포한 Apps Script 안에만 넣고,
+ * GitHub(공개 저장소)에는 올리지 마세요. 비밀번호 원문은 어디에도 저장하지 않고, 해시만 보관합니다.
+ */
+const SS_ID = '1A2O-9vpckVJxRSgnCHWtL8skKqhIDxI3W-l7USux_zc';
 const SHEET = '일정';
 const COLS = ['id', 'date', 'time', 'client', 'counselor', 'type', 'status', 'memo'];
+const PAY = '급여';                       // 급여명세서 데이터 (name | ym | json | updated)
+const SALT = '__SALT__';
+const INIT_HASH = __HASHES__;             // { GATE, ADMIN, 이름... } 초기 비밀번호 해시
 
+function ss_() { return SpreadsheetApp.openById(SS_ID); }
 function sh_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = ss_();
   let sh = ss.getSheetByName(SHEET);
   if (!sh) {
     sh = ss.insertSheet(SHEET);
     sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold');
-    sh.getRange(2, 1, sh.getMaxRows() - 1, COLS.length).setNumberFormat('@'); // 날짜·시간을 문자로 유지
+    sh.getRange(2, 1, sh.getMaxRows() - 1, COLS.length).setNumberFormat('@');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function paySh_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName(PAY);
+  if (!sh) {
+    sh = ss.insertSheet(PAY);
+    sh.getRange(1, 1, 1, 4).setValues([['name', 'ym', 'json', 'updated']]).setFontWeight('bold');
+    sh.getRange(2, 1, sh.getMaxRows() - 1, 4).setNumberFormat('@');
     sh.setFrozenRows(1);
   }
   return sh;
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function doGet() {
+/* ---------- 비밀번호 확인 (서버에서만) ---------- */
+function hash_(k, p) {
+  const raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, SALT + ':' + k + ':' + p, Utilities.Charset.UTF_8);
+  return raw.map(b => ('0' + (b < 0 ? b + 256 : b).toString(16)).slice(-2)).join('');
+}
+function stored_(k) { return PropertiesService.getScriptProperties().getProperty('h_' + k) || INIT_HASH[k] || null; }
+// 'ok' | 'bad' | 'locked'  (틀리면 횟수를 세고, 한도를 넘으면 잠시 잠금)
+function check_(k, p, limit, secs) {
+  const h = stored_(k);
+  if (!h) return 'bad';
+  const c = CacheService.getScriptCache(), fk = 'f' + hash_('F', k).slice(0, 20);
+  const n = Number(c.get(fk) || 0);
+  if (n >= limit) return 'locked';
+  if (hash_(k, String(p)) === h) { c.remove(fk); return 'ok'; }
+  c.put(fk, String(n + 1), secs);
+  return 'bad';
+}
+const gate_ = k => check_('GATE', k, 40, 600) === 'ok';
+const RESERVED = ['GATE', 'ADMIN'];
+function people_() {
+  const set = {};
+  Object.keys(INIT_HASH).forEach(k => set[k] = 1);
+  const pr = PropertiesService.getScriptProperties().getKeys();
+  pr.forEach(k => { if (k.indexOf('h_') === 0) set[k.slice(2)] = 1; });
+  return Object.keys(set).filter(k => RESERVED.indexOf(k) < 0).sort();
+}
+function slips_() {
+  const sh = paySh_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, 3).getDisplayValues().filter(r => r[0] && r[1]).map(r => {
+    let rec = null; try { rec = JSON.parse(r[2]); } catch (e) {}
+    return rec ? { name: r[0], ym: r[1], rec } : null;
+  }).filter(Boolean);
+}
+function authFail_(res) { return out_({ ok: false, error: res === 'locked' ? 'locked' : 'bad' }); }
+
+/* ---------- 일정 ---------- */
+function doGet(e) {
+  if (!gate_(e && e.parameter && e.parameter.k)) return out_({ ok: false, error: 'auth' });
   const sh = sh_(), n = sh.getLastRow();
   if (n < 2) return out_({ ok: true, entries: [] });
   const rows = sh.getRange(2, 1, n - 1, COLS.length).getDisplayValues();
@@ -28,15 +85,71 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const b = JSON.parse(e.postData.contents), sh = sh_();
+    const b = JSON.parse(e.postData.contents);
+    if (!gate_(b.k)) return out_({ ok: false, error: 'auth' });
+    const op = b.op;
+    if (op === 'gate') return out_({ ok: true });
+
+    /* --- 급여명세서 --- */
+    if (op === 'ps_me') {
+      const name = String(b.name || '').trim();
+      if (!name || RESERVED.indexOf(name) >= 0) return out_({ ok: false, error: 'bad' });
+      const r = check_(name, b.pin, 5, 900);
+      if (r !== 'ok') return authFail_(r);
+      const mine = slips_().filter(s => s.name === name && s.ym !== 'card').sort((a, c) => c.ym.localeCompare(a.ym)).map(s => s.rec);
+      return out_({ ok: true, name, slips: mine });
+    }
+    if (op.indexOf('ps_') === 0) {
+      const r = check_('ADMIN', b.pin, 5, 1800);
+      if (r !== 'ok') return authFail_(r);
+      const sh = paySh_();
+      const find = (name, ym) => {
+        const n = sh.getLastRow();
+        if (n < 2) return -1;
+        const v = sh.getRange(2, 1, n - 1, 2).getDisplayValues();
+        for (let i = 0; i < v.length; i++) if (v[i][0] === name && v[i][1] === ym) return i + 2;
+        return -1;
+      };
+      if (op === 'ps_adm') {
+        const all = slips_();
+        const cards = {}; all.filter(s => s.ym === 'card').forEach(s => cards[s.name] = s.rec);
+        return out_({ ok: true, people: people_(), cards, slips: all.filter(s => s.ym !== 'card').map(s => s.rec) });
+      }
+      if (op === 'ps_save') {
+        const recs = b.recs || [];
+        recs.forEach(rec => {
+          const name = String(rec.name || ''), ym = String(rec.ym || '');
+          if (!name || !ym || people_().indexOf(name) < 0) throw new Error('대상자 오류: ' + name);
+          const row = find(name, ym) > 0 ? find(name, ym) : sh.getLastRow() + 1;
+          sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[name, ym, JSON.stringify(rec), new Date().toISOString()]]);
+        });
+        return out_({ ok: true });
+      }
+      if (op === 'ps_del') {
+        const row = find(String(b.name), String(b.ym));
+        if (row > 0) sh.deleteRow(row);
+        return out_({ ok: true });
+      }
+      if (op === 'ps_setpin') {
+        const name = String(b.name || '').trim();
+        if (!name || name.length > 20 || !/^\d{4}$/.test(String(b.newpin))) return out_({ ok: false, error: '형식 오류' });
+        PropertiesService.getScriptProperties().setProperty('h_' + name, hash_(name, String(b.newpin)));
+        CacheService.getScriptCache().remove('f' + hash_('F', name).slice(0, 20));
+        return out_({ ok: true, people: people_() });
+      }
+      return out_({ ok: false, error: 'unknown op' });
+    }
+
+    /* --- 일정 쓰기 --- */
+    const sh = sh_();
     const ids = () => sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(r => String(r[0]));
-    if (b.op === 'add') {
+    if (op === 'add') {
       const r = sh.getLastRow() + 1;
       sh.getRange(r, 1, 1, COLS.length).setNumberFormat('@').setValues([COLS.map(c => String(b.e[c] == null ? '' : b.e[c]))]);
-    } else if (b.op === 'upd') {
+    } else if (op === 'upd') {
       const i = ids().indexOf(String(b.id));
       if (i >= 0) COLS.forEach((c, k) => { if (k > 0 && c in b.p) sh.getRange(i + 2, k + 1).setNumberFormat('@').setValue(String(b.p[c])); });
-    } else if (b.op === 'del') {
+    } else if (op === 'del') {
       const i = ids().indexOf(String(b.id));
       if (i >= 0) sh.deleteRow(i + 2);
     }
