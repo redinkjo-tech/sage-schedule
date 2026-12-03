@@ -142,6 +142,8 @@ aside{width:290px;background:none;border:none;padding:0;height:auto;position:sta
 @media(max-width:1100px){.shell{flex-wrap:wrap}aside{width:100%;order:3}.wrap{order:2;width:100%;flex:none}.tg{max-height:none}}
 aside{width:200px}.scard{padding:14px 12px;border-radius:20px}.scard .ck{gap:7px;padding:7px 4px}.scard .ck .n{padding:0 7px}
 @media(max-width:1100px){aside{width:100%}}
+.bd{display:inline-block;font-style:normal;font-size:10px;font-weight:700;line-height:1;padding:2px 7px;border-radius:999px;margin-left:5px;color:#fff;vertical-align:middle}
+.bd-보강{background:#3b9b6d}.bd-결석{background:#e08a2c}.bd-취소{background:#a0a6b1}
 </style>
 </head>
 <body>
@@ -166,8 +168,10 @@ const CMAP=Object.fromEntries(COUNSELORS.map(c=>[c.name,c]));
 // 회기표 시트의 단가표
 const DEF_FEES={'발달재활':33000,'아동청소년심리':33000,'아동일반':33000,'전마투':52000,'영유아발달':33000,'성인일반':44000,'종검':210000,'아동지능':100000,'식대':6000};
 const TYPES=Object.keys(DEF_FEES).filter(t=>t!=='식대');
-const STATUS=['완료','예정','보강','결석','취소'];
-const COUNTED=['완료','보강'];
+const STATUS=['보강','결석','취소'];
+const BDC={보강:'#3b9b6d',결석:'#e08a2c',취소:'#a0a6b1'};
+const flag=e=>STATUS.includes(e.status)?e.status:'';
+const badge=e=>flag(e)?`<em class="bd bd-${flag(e)}">${flag(e)}</em>`:'';
 // 시트 메모(발달, 아청 등) → 유형 자동 매칭
 const KEYMAP=[['발달','발달재활'],['아청','아동청소년심리'],['교육청','아동청소년심리'],['전국민','전마투'],['전마투','전마투'],['영유아','영유아발달'],['성인','성인일반'],['종검','종검'],['지능','아동지능']];
 const DEF_SET={rate:{},fees:DEF_FEES,tax:3.3,defaultRate:50};
@@ -297,8 +301,8 @@ function timeGrid(){
  const cols=days.map(d=>{
   const k=dkey(d),day=layoutDay(es.filter(e=>e.date===k).sort((a,b)=>a.time.localeCompare(b.time)));
   const evs=day.map(it=>{const e=it.e,c=CMAP[e.counselor]?.color||'#999',w=100/it.n;
-   return `<div class="gev st-${esc(e.status)}" data-act="edit" data-id="${esc(e.id)}" style="top:${(it.s-hs*60)/60*HH}px;height:${DUR/60*HH-2}px;left:calc(${it.lane*w}% + 2px);width:calc(${w}% - 4px);background:${c}26;border-left:4px solid ${c}" title="${esc(e.time)} ${esc(e.client)} (${esc(e.counselor)}) ${esc(e.type)} · ${esc(e.status)}">
-   <span class="gt">${esc(e.client)}</span><span class="gs" style="color:${c}">${esc(e.time)} ${esc(e.counselor)}${e.memo?' · '+esc(e.memo):''}</span></div>`}).join('');
+   return `<div class="gev st-${flag(e)}" data-act="edit" data-id="${esc(e.id)}" style="top:${(it.s-hs*60)/60*HH}px;height:${DUR/60*HH-2}px;left:calc(${it.lane*w}% + 2px);width:calc(${w}% - 4px);background:${c}26;border-left:4px solid ${c}" title="${esc(e.time)} ${esc(e.client)} (${esc(e.counselor)}) ${esc(e.type)}${flag(e)?' · '+flag(e):''}">
+   <span class="gt">${esc(e.client)}</span><span class="gs" style="color:${c}">${esc(e.time)} ${esc(e.counselor)}${badge(e)}${e.memo?' · '+esc(e.memo):''}</span></div>`}).join('');
   return `<div class="gcol ${k===tk?'today':''}" data-act="slot" data-date="${k}" data-hs="${hs}" style="height:${H}px;background-size:100% ${HH}px">${evs}</div>`}).join('');
  const n=es.length;
  return `<div class="tg" style="--n:${days.length}"><div class="tgh"><div></div>${head}</div><div class="tgb"><div class="tgl">${labels}</div>${cols}</div></div>
@@ -314,7 +318,7 @@ function monthCal(){
  for(let d=1;d<=last;d++){
   const k=ds(y,m,d),es=by[k]||[],isT=k===dkey(today),max=window.innerWidth<760?3:6;
   cells+=`<div class="day ${isT?'today':''}" data-act="day" data-v="${k}"><div class="n"><span>${d}</span>${es.length?`<span class="cnt">${es.length}건</span>`:''}</div>`+
-   es.slice(0,max).map(e=>{const c=CMAP[e.counselor]?.color||'#999';return `<div class="ev st-${esc(e.status)}" style="--cc:${c};background:${c}1a">${esc(e.time)} ${esc(e.client)} <span style="color:${c}">${esc(e.counselor)}</span></div>`}).join('')+
+   es.slice(0,max).map(e=>{const c=CMAP[e.counselor]?.color||'#999';return `<div class="ev st-${flag(e)}" style="--cc:${c};background:${c}1a">${esc(e.time)} ${esc(e.client)} <span style="color:${c}">${esc(e.counselor)}</span>${badge(e)}</div>`}).join('')+
    (es.length>max?`<div class="more">+${es.length-max}건 더보기</div>`:'')+'</div>';
  }
  const trail=(7-(first+last)%7)%7;for(let i=0;i<trail;i++)cells+='<div class="day out"></div>';
@@ -331,12 +335,11 @@ function rangeEntriesAll(){const sv=ui.sel;ui.sel=new Set(COUNSELORS.map(c=>c.na
 /* ===== 목록 보기 ===== */
 function listView(){
  const list=monthEntries(ym(ui.date)).filter(e=>ui.sel.has(e.counselor));
- const sl=list.filter(e=>e.counselor!=='기타'),c=st=>sl.filter(e=>st.includes(e.status)).length;
- const rows=list.map(e=>{const d=new Date(e.date+'T00:00'),col=CMAP[e.counselor]?.color||'#999';return `<tr><td>${+e.date.slice(5,7)}/${+e.date.slice(8)}(${DOW[d.getDay()]})</td><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b>${e.memo?`<div class="hint">${esc(e.memo)}</div>`:''}</td><td><span style="color:${col};font-weight:700">● ${esc(e.counselor)}</span></td>
- <td><select class="st" data-act="status" data-id="${esc(e.id)}">${STATUS.map(s=>`<option ${s===e.status?'selected':''}>${s}</option>`).join('')}</select></td>
+ const sl=list.filter(e=>e.counselor!=='기타'),c=st=>sl.filter(e=>e.status===st).length;
+ const rows=list.map(e=>{const d=new Date(e.date+'T00:00'),col=CMAP[e.counselor]?.color||'#999';return `<tr><td>${+e.date.slice(5,7)}/${+e.date.slice(8)}(${DOW[d.getDay()]})</td><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b>${e.memo?`<div class="hint">${esc(e.memo)}</div>`:''}</td><td><span style="color:${col};font-weight:700">● ${esc(e.counselor)}</span>${badge(e)}</td>
  <td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button> <button class="btn danger sm" data-act="del" data-id="${esc(e.id)}">삭제</button></td></tr>`}).join('');
- return `<div class="stats"><div class="stat"><small>이번 달 전체</small><div>${sl.length}건</div></div><div class="stat"><small>완료(보강 포함)</small><div>${c(COUNTED)}건</div></div><div class="stat"><small>예정</small><div>${c(['예정'])}건</div></div><div class="stat"><small>결석·취소</small><div>${c(['결석','취소'])}건</div></div></div>
- <div class="card" style="padding:6px;overflow-x:auto">${list.length?`<table><tr><th>날짜</th><th>시간</th><th>내담자</th><th>상담사</th><th>상태</th><th></th></tr>${rows}</table>`:'<div class="empty">표시할 상담이 없습니다. 상담사 선택과 달을 확인하거나 ‘＋ 내담자·일정 등록’을 눌러 보세요.</div>'}</div>`;
+ return `<div class="stats"><div class="stat"><small>이번 달 전체</small><div>${sl.length}건</div></div><div class="stat"><small>보강</small><div>${c('보강')}건</div></div><div class="stat"><small>결석</small><div>${c('결석')}건</div></div><div class="stat"><small>취소</small><div>${c('취소')}건</div></div></div>
+ <div class="card" style="padding:6px;overflow-x:auto">${list.length?`<table><tr><th>날짜</th><th>시간</th><th>내담자</th><th>상담사</th><th></th></tr>${rows}</table>`:'<div class="empty">표시할 상담이 없습니다. 상담사 선택과 달을 확인하거나 ‘＋ 내담자·일정 등록’을 눌러 보세요.</div>'}</div>`;
 }
 
 /* ===== 모달: 날짜/등록/수정 ===== */
@@ -345,7 +348,7 @@ function closeModal(){$('#modal').classList.remove('on');ui.edit=null}
 function guessType(t){for(const [k,v] of KEYMAP)if(t&&t.includes(k))return v;return '아동일반'}
 function defWho(){return ui.sel.size===1?[...ui.sel][0]:ui.who}
 function entryForm(e){
- const d=e.date||dkey(today),isNew=!e.id,st=e.status||(d<=dkey(today)?'완료':'예정');
+ const d=e.date||dkey(today),isNew=!e.id,st=flag(e);
  const wd=new Date(d+'T00:00').getDay();
  return `<h2>${isNew?'내담자 · 일정 등록':'상담 수정'}</h2>
  <div class="field"><label>상담사</label><div class="chips" id="fWho">${COUNSELORS.map(c=>`<button type="button" class="chip ${(e.counselor||defWho())===c.name?'on':''}" style="--cc:${c.color}" data-v="${c.name}"><i style="background:${c.color}"></i>${c.name}</button>`).join('')}</div></div>
@@ -355,7 +358,8 @@ function entryForm(e){
  <div id="repBox" style="display:none;border:1px dashed #f0b8c8;border-radius:12px;padding:12px;margin-bottom:10px">
   <div class="field"><label>요일 (여러 개 선택 가능)</label><div class="chips" id="fDays">${DOW.map((n,i)=>`<button type="button" class="chip ${i===wd?'on':''}" style="--cc:#e8829a" data-d="${i}">${n}</button>`).join('')}</div></div>
   <div class="field"><label>총 회기 수</label><div class="row">${[4,8,12,16,24].map(n=>`<button type="button" class="btn gray sm" data-act="cnt" data-v="${n}">${n}회</button>`).join('')}<input type="number" id="fCount" min="1" max="60" value="12" style="width:80px"> 회</div></div>
-  <div class="hint" id="fPrev"></div></div>`:`<div class="field"><label>상태</label><select id="fStatus">${STATUS.map(s=>`<option ${s===st?'selected':''}>${s}</option>`).join('')}</select></div>`}
+  <div class="hint" id="fPrev"></div></div>`:''}
+ <div class="field"><label>상태 체크 (해당될 때만)</label><div class="chips" id="fSt">${STATUS.map(x=>`<button type="button" class="chip ${x===st?'on':''}" style="--cc:${BDC[x]}" data-v="${x}">${x}</button>`).join('')}</div></div>
  <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn gray" data-act="close">닫기</button>${isNew?'<button class="btn ghost" data-act="save" data-keep="1">저장 후 계속 입력</button>':''}<button class="btn" data-act="save">저장</button></div>`;
 }
 function repDates(){
@@ -373,14 +377,15 @@ function updPrev(){
 function openDay(k){
  ui.day=k;const d=new Date(k+'T00:00'),es=entries.filter(e=>e.date===k).sort((a,b)=>a.time.localeCompare(b.time));
  openModal(`<h2>${+k.slice(5,7)}월 ${+k.slice(8)}일 (${DOW[d.getDay()]}) 상담 ${es.length}건</h2>
- ${es.length?`<table>${es.map(e=>`<tr><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b><div class="hint">${esc(e.type)}${e.memo?' · '+esc(e.memo):''} · ${esc(e.status)}</div></td><td><span style="color:${CMAP[e.counselor]?.color};font-weight:700">${esc(e.counselor)}</span></td><td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button></td></tr>`).join('')}</table>`:'<div class="empty">등록된 상담이 없습니다.</div>'}
+ ${es.length?`<table>${es.map(e=>`<tr><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b><div class="hint">${esc(e.type)}${e.memo?' · '+esc(e.memo):''}</div></td><td><span style="color:${CMAP[e.counselor]?.color};font-weight:700">${esc(e.counselor)}</span>${badge(e)}</td><td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button></td></tr>`).join('')}</table>`:'<div class="empty">등록된 상담이 없습니다.</div>'}
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button><button class="btn" data-act="add" data-date="${k}">＋ 이 날 상담 등록</button></div>`);
 }
 /* ===== 이벤트 ===== */
 function bind(){}
 document.addEventListener('click',async ev=>{
- const el=ev.target.closest('[data-act],#fWho .chip,#fDays .chip');if(!el)return;
+ const el=ev.target.closest('[data-act],#fWho .chip,#fDays .chip,#fSt .chip');if(!el)return;
  if(el.closest('#fDays')){el.classList.toggle('on');updPrev();return}
+ if(el.closest('#fSt')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fSt .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
  if(el.closest('#fWho')&&!el.dataset.act){document.querySelectorAll('#fWho .chip').forEach(c=>c.classList.toggle('on',c===el));$('#lCli').textContent=el.dataset.v==='기타'?'일정 이름':'내담자 이름';return}
  const a=el.dataset.act,v=el.dataset.v,id=el.dataset.id;
  if(el.tagName==='SELECT')return;
@@ -402,16 +407,16 @@ document.addEventListener('click',async ev=>{
  else if(a==='save'){
   const who=document.querySelector('#fWho .chip.on')?.dataset.v,client=$('#fClient').value.trim(),date=$('#fDate').value,time=$('#fTime').value,memo=$('#fMemo').value.trim();
   if(!client||!date||!time){toast('이름·날짜·시간을 입력해 주세요');return}
-  const typ=who==='기타'?'기타':'아동일반';
+  const typ=who==='기타'?'기타':'아동일반',stv=document.querySelector('#fSt .chip.on')?.dataset.v||'';
   ui.who=who;
-  if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,type:typ,date,time,client,memo,status:$('#fStatus').value}));closeModal()}
+  if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,type:typ,date,time,client,memo,status:stv}));closeModal()}
   else{
    const rep=$('#fRep')?.checked,dates=rep?repDates():[date];
    if(!dates.length){toast('요일을 선택해 주세요');return}
    let n=0;
    for(const k of dates){
     if(entries.some(x=>x.date===k&&x.time===time&&x.counselor===who&&x.client===client))continue;
-    await guard(store.add({counselor:who,date:k,time,client,type:typ,status:k<=dkey(today)?'완료':'예정',memo}));n++;
+    await guard(store.add({counselor:who,date:k,time,client,type:typ,status:stv,memo}));n++;
    }
    toast(n+'건 등록했어요'+(n<dates.length?' (중복 '+(dates.length-n)+'건 제외)':''));
    if(el.dataset.keep){$('#fClient').value='';$('#fMemo').value='';$('#fClient').focus()}else closeModal();
