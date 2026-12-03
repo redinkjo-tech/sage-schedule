@@ -184,7 +184,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}
 .ed input{width:100%;min-width:64px;padding:5px 6px;text-align:right;border-radius:8px}.ed td.l input{text-align:left;min-width:130px}.ed input[type=checkbox]{width:auto;min-width:0}.ed .cin{background:#fff7e0;border-color:#f0d58a;font-weight:700}
 .mini{border:none;background:#f3ede6;border-radius:50%;width:24px;height:24px;color:#a0766f}
 .chip small{opacity:.75;font-size:11px}
-@media(max-width:760px){.pbox{padding:16px 12px;border-radius:16px}.sinfo,.agrid{grid-template-columns:1fr}.stt{font-size:18px}.snet b{font-size:20px}}
+@media(max-width:760px){.slip .hm{display:none}.slip{padding:16px 10px}.pbox{padding:16px 12px;border-radius:16px}.sinfo,.agrid{grid-template-columns:1fr}.stt{font-size:18px}.snet b{font-size:20px}}
 @media print{
  body.pp .shell,body.pp .modal,body.pp #gate,body.pp .noprint,body.pp .ph,body.pp .pctl{display:none!important}
  body.pp{background:#fff}body.pp .ov.on{position:static;background:none;padding:0;display:block}
@@ -522,12 +522,12 @@ function calc(rec){
 }
 function slipHtml(rec){
  const c=calc(rec),[y,m]=rec.ym.split('-');
- const row=r=>`<tr><td class="l">${esc(r.n)}</td><td>${n0(r.u)}</td><td>${+r.p}%</td><td>${n0(r.rate)}</td><td>${+r.c}</td><td class="b">${n0(r.amt)}</td></tr>`;
+ const row=r=>`<tr><td class="l">${esc(r.n)}</td><td class="hm">${n0(r.u)}</td><td class="hm">${+r.p}%</td><td>${n0(r.rate)}</td><td>${+r.c}</td><td class="b">${n0(r.amt)}</td></tr>`;
  const grp=(t,rows,sum)=>rows.length?`<tr class="g"><td colspan="6">${t}</td></tr>${rows.map(row).join('')}<tr class="s"><td colspan="5">${t} 소계</td><td>${n0(sum)}</td></tr>`:'';
  return `<div class="slip">
   <div class="stt">${+y}년 ${+m}월 급여명세서</div><div class="ssub">지급일: ${esc(rec.payDate||'')}</div>
   <div class="sinfo"><div><span>성명</span><b>${esc(rec.name)}</b></div><div><span>생년월일</span><b>${esc(rec.birth||'-')}</b></div><div><span>근로기간</span><b>${esc(rec.since||'-')}</b></div></div>
-  <div class="tw"><table class="st"><thead><tr><th colspan="6" class="cap">지급내역</th></tr><tr><th class="l">구분</th><th>단가</th><th>비율</th><th>시급</th><th>회기</th><th>금액</th></tr></thead>
+  <div class="tw"><table class="st"><thead><tr><th colspan="6" class="cap">지급내역</th></tr><tr><th class="l">구분</th><th class="hm">단가</th><th class="hm">비율</th><th>시급</th><th>회기</th><th>금액</th></tr></thead>
   <tbody>${c.cnt?grp('과세',c.tx,c.T)+grp('비과세',c.nt,c.N):'<tr><td colspan="6" class="emp">해당 월 지급 내역이 없습니다</td></tr>'}
   <tr class="tot"><td colspan="4">합계</td><td>${+c.cnt}</td><td>${n0(c.gross)}</td></tr></tbody></table></div>
   <div class="tw"><table class="st"><thead><tr><th colspan="2" class="cap">공제내역</th></tr></thead><tbody>
