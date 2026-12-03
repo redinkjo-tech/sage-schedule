@@ -171,7 +171,7 @@ aside{width:200px}.scard{padding:14px 12px;border-radius:20px}.scard .ck{gap:7px
 .sinfo div{background:#faf5ef;border-radius:10px;padding:8px 12px}.sinfo span{display:block;font-size:11px;color:var(--mute)}.sinfo b{font-size:14px}
 table.st{width:100%;border-collapse:collapse;font-size:13px}
 .st th,.st td{border:1px solid #d9cfc6;padding:7px 8px;text-align:right;white-space:nowrap}
-.st th{background:#f3ede6;font-weight:600;text-align:center}.st th.cap{background:#3a3530;color:#fff}
+.st th{background:#f3ede6;font-weight:600;text-align:center}.cap{background:#3a3530;color:#fff;text-align:center;font-weight:600;padding:7px;font-size:13px}.slip .emp{border:1px solid #d9cfc6;padding:16px;text-align:center;color:var(--mute)}
 .st .l{text-align:left}.st .b{font-weight:600}.st .emp{text-align:center;color:var(--mute);padding:16px}
 .st tr.g td{background:#faf5ef;font-weight:600;text-align:left}
 .st tr.s td{background:#f8f3ee;font-weight:600}.st tr.tot td{background:#fdeef2;font-weight:700}
@@ -522,17 +522,21 @@ function calc(rec){
 }
 function slipHtml(rec){
  const c=calc(rec),[y,m]=rec.ym.split('-');
+ const E='<td class="hm"></td><td class="hm"></td>';
  const row=r=>`<tr><td class="l">${esc(r.n)}</td><td class="hm">${n0(r.u)}</td><td class="hm">${+r.p}%</td><td>${n0(r.rate)}</td><td>${+r.c}</td><td class="b">${n0(r.amt)}</td></tr>`;
- const grp=(t,rows,sum)=>rows.length?`<tr class="g"><td colspan="6">${t}</td></tr>${rows.map(row).join('')}<tr class="s"><td colspan="5">${t} 소계</td><td>${n0(sum)}</td></tr>`:'';
+ const grp=(t,rows,sum,cnt)=>rows.length?`<tr class="g"><td class="l">${t}</td>${E}<td></td><td></td><td></td></tr>${rows.map(row).join('')}<tr class="s"><td class="l">${t} 소계</td>${E}<td></td><td>${cnt}</td><td>${n0(sum)}</td></tr>`:'';
+ const cn=rows=>rows.reduce((s,r)=>s+(+r.c),0);
  return `<div class="slip">
   <div class="stt">${+y}년 ${+m}월 급여명세서</div><div class="ssub">지급일: ${esc(rec.payDate||'')}</div>
   <div class="sinfo"><div><span>성명</span><b>${esc(rec.name)}</b></div><div><span>생년월일</span><b>${esc(rec.birth||'-')}</b></div><div><span>근로기간</span><b>${esc(rec.since||'-')}</b></div></div>
-  <div class="tw"><table class="st"><thead><tr><th colspan="6" class="cap">지급내역</th></tr><tr><th class="l">구분</th><th class="hm">단가</th><th class="hm">비율</th><th>시급</th><th>회기</th><th>금액</th></tr></thead>
-  <tbody>${c.cnt?grp('과세',c.tx,c.T)+grp('비과세',c.nt,c.N):'<tr><td colspan="6" class="emp">해당 월 지급 내역이 없습니다</td></tr>'}
-  <tr class="tot"><td colspan="4">합계</td><td>${+c.cnt}</td><td>${n0(c.gross)}</td></tr></tbody></table></div>
-  <div class="tw"><table class="st"><thead><tr><th colspan="2" class="cap">공제내역</th></tr></thead><tbody>
+  <div class="cap">지급내역</div>
+  ${c.cnt?`<table class="st"><thead><tr><th class="l">구분</th><th class="hm">단가</th><th class="hm">비율</th><th>시급</th><th>회기</th><th>금액</th></tr></thead>
+  <tbody>${grp('과세',c.tx,c.T,cn(c.tx))+grp('비과세',c.nt,c.N,cn(c.nt))}
+  <tr class="tot"><td class="l">합계</td>${E}<td></td><td>${+c.cnt}</td><td>${n0(c.gross)}</td></tr></tbody></table>`:'<div class="emp">해당 월 지급 내역이 없습니다</div>'}
+  <div class="cap" style="margin-top:12px">공제내역</div>
+  <table class="st"><tbody>
   <tr><td class="l">소득세 (3%)</td><td>${n0(c.tax)}</td></tr><tr><td class="l">지방소득세 (0.3%)</td><td>${n0(c.loc)}</td></tr>
-  <tr class="s"><td>공제 합계</td><td>${n0(c.ded)}</td></tr></tbody></table></div>
+  <tr class="s"><td class="l">공제 합계</td><td>${n0(c.ded)}</td></tr></tbody></table>
   <div class="snet"><span>실수령액</span><b>${n0(c.net)}원</b></div>
   <div class="sft">세이지심리상담센터 · 과세 항목에 소득세 3% + 지방소득세 0.3% 를 원천징수합니다.</div></div>`;
 }
