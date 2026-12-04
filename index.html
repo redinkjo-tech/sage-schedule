@@ -143,7 +143,7 @@ aside{width:290px;background:none;border:none;padding:0;height:auto;position:sta
 aside{width:200px}.scard{padding:14px 12px;border-radius:20px}.scard .ck{gap:7px;padding:7px 4px}.scard .ck .n{padding:0 7px}
 @media(max-width:1100px){aside{width:100%}}
 .bd{display:inline-block;font-style:normal;font-size:10px;font-weight:700;line-height:1;padding:2px 7px;border-radius:999px;margin-left:5px;color:#fff;vertical-align:middle}
-.bd-보강{background:#3b9b6d}.bd-결석{background:#e08a2c}.bd-취소{background:#a0a6b1}
+.bd-초기{background:#7c5cbf}.bd-보강{background:#3b9b6d}.bd-결석{background:#e08a2c}.bd-취소{background:#a0a6b1}
 @media(max-width:760px){.shell{padding:8px;gap:10px}aside{order:1!important;width:100%}.wrap{order:2!important}.scard{padding:10px 12px}summary.sh{cursor:pointer;list-style:none}summary.sh::-webkit-details-marker{display:none}.top{gap:8px;padding:10px}.sheet{padding:16px;border-radius:16px}.modal{padding:12px 8px}.seg button{padding:7px 8px}.btn{padding:10px 14px}.newbtn{padding:10px 16px}.tg{--tlw:44px}}
 .scard .ck{gap:14px;transition:background .25s}.ck input{margin:0 2px 0 4px;flex:none}
 .ck .nm{transition:color .25s}
@@ -230,9 +230,9 @@ const CMAP=Object.fromEntries(COUNSELORS.map(c=>[c.name,c]));
 // 회기표 시트의 단가표
 const DEF_FEES={'발달재활':33000,'아동청소년심리':33000,'아동일반':33000,'전마투':52000,'영유아발달':33000,'성인일반':44000,'종검':210000,'아동지능':100000,'식대':6000};
 const TYPES=Object.keys(DEF_FEES).filter(t=>t!=='식대');
-const STATUS=['보강','결석','취소'];
-const BDC={보강:'#3b9b6d',결석:'#e08a2c',취소:'#a0a6b1'};
-const flag=e=>STATUS.includes(e.status)?e.status:'';
+const STATUS=['초기','보강','결석','취소'];
+const BDC={초기:'#7c5cbf',보강:'#3b9b6d',결석:'#e08a2c',취소:'#a0a6b1'};
+const flag=e=>STATUS.includes(e.status)?e.status:(/초기/.test(e.memo||'')&&e.status!=='결석'&&e.status!=='취소'?'초기':'');
 const badge=e=>flag(e)?`<em class="bd bd-${flag(e)}">${flag(e)}</em>`:'';
 // 시트 메모(발달, 아청 등) → 유형 자동 매칭
 const KEYMAP=[['발달','발달재활'],['아청','아동청소년심리'],['교육청','아동청소년심리'],['전국민','전마투'],['전마투','전마투'],['영유아','영유아발달'],['성인','성인일반'],['종검','종검'],['지능','아동지능']];
@@ -537,7 +537,7 @@ function entryForm(e){
   <div class="field"><label>요일 (여러 개 선택 가능)</label><div class="chips" id="fDays">${DOW.map((n,i)=>`<button type="button" class="chip ${i===wd?'on':''}" style="--cc:#e8829a" data-d="${i}">${n}</button>`).join('')}</div></div>
   <div class="field"><label>총 회기 수</label><div class="row">${[4,8,12,16,24].map(n=>`<button type="button" class="btn gray sm" data-act="cnt" data-v="${n}">${n}회</button>`).join('')}<input type="number" id="fCount" min="1" max="60" value="12" style="width:80px"> 회</div></div>
   <div class="hint" id="fPrev"></div></div>`:''}
- <div class="field"><label>상태 체크 (해당될 때만)</label><div class="chips" id="fSt">${STATUS.map(x=>`<button type="button" class="chip ${x===st?'on':''}" style="--cc:${BDC[x]}" data-v="${x}">${x}</button>`).join('')}</div></div>
+ <div class="field"><label>상태 체크 (해당될 때만)</label><div class="chips" id="fSt">${STATUS.map(x=>`<button type="button" class="chip ${x===st?'on':''}" style="--cc:${BDC[x]}" data-v="${x}">${x==='초기'?'초기상담':x}</button>`).join('')}</div></div>
  ${isNew?'':`<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn danger sm" data-act="fdel" data-id="${esc(e.id)}">🗑 이 일정만 삭제</button></div>`}<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn gray" data-act="close">닫기</button>${isNew?'<button class="btn ghost" data-act="save" data-keep="1">저장 후 계속 입력</button>':''}<button class="btn" data-act="save">저장</button></div>`;
 }
 function repDates(){
