@@ -33,6 +33,22 @@ function paySh_() {
   }
   return sh;
 }
+const CLS = '내담자';   // counselor | client | type | updated  (내담자별 급여 분류)
+const RQS = '수정요청'; // id | name | ym | memo | created | status | reply  (급여명세서 수정 요청)
+function tab_(name, head) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.getRange(2, 1, sh.getMaxRows() - 1, head.length).setNumberFormat('@');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+const clSh_ = () => tab_(CLS, ['counselor', 'client', 'type', 'updated']);
+const rqSh_ = () => tab_(RQS, ['id', 'name', 'ym', 'memo', 'created', 'status', 'reply']);
+function rows_(sh, n) { const r = sh.getLastRow(); return r < 2 ? [] : sh.getRange(2, 1, r - 1, n).getDisplayValues(); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- 비밀번호 확인 (서버에서만) ---------- */
@@ -69,12 +85,25 @@ function slips_() {
     return rec ? { name: r[0], ym: r[1], rec } : null;
   }).filter(Boolean);
 }
+/* ---------- 내담자 유형 (급여 분류) : 유형 이름 = 급여 항목 이름에서 '기본 - '/'추가 - ' 를 뺀 것 ---------- */
+function label_(n) { return String(n).replace(/^(기본|추가)\s*-\s*/, '').trim(); }
+function clients_() { return rows_(clSh_(), 3).filter(r => r[0] && r[1]).map(r => ({ counselor: r[0], client: r[1], type: r[2] })); }
+function types_() {
+  const by = {}, all = [];
+  slips_().filter(s => s.ym === 'card').forEach(s => {
+    const ls = (s.rec.items || []).filter(i => !i.fx && !/수당|청소/.test(i.n)).map(i => label_(i.n));
+    by[s.name] = ls; ls.forEach(l => { if (all.indexOf(l) < 0) all.push(l); });
+  });
+  return { by, all };
+}
+function reqs_() { return rows_(rqSh_(), 7).filter(r => r[0]).map(r => ({ id: r[0], name: r[1], ym: r[2], memo: r[3], created: r[4], status: r[5], reply: r[6] })); }
 function authFail_(res) { return out_({ ok: false, error: res === 'locked' ? 'locked' : 'bad' }); }
 
-/* ---------- 매월 자동 작업 ----------
- * 매월 1일 이후 앱에 처음 접속하는 순간 한 번 실행됩니다.
- *  1) 전달 급여명세서 생성 (일정표의 상담 횟수 기준, 이미 있는 명세서는 건드리지 않음)
- *  2) 이번 달 일정표를 다음 달로 복사 (같은 주차·같은 요일, 보강·숫자 메모 제외, 중복 제외)
+/* ---------- 매월 자동 작업 (앱에 처음 접속하는 순간 실행) ----------
+ *  - 매월 1일 이후 첫 접속: 전달 급여명세서 생성 (상담 횟수 기준, 이미 있는 명세서는 건드리지 않음)
+ *    분류 순서: 회차 메모 키워드 → 내담자 유형 → 기본 항목
+ *  - 매월 25일 이후 첫 접속: 이번 달 일정표를 다음 달로 복사 (같은 주차·같은 요일,
+ *    보강·숫자 메모 제외, 다음 달에 이미 등록된 일정은 그대로 두고 새 것만 추가)
  */
 const TZ = 'Asia/Seoul';
 function ymNow_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM'); }
@@ -85,7 +114,8 @@ function entries_() {
   return sh.getRange(2, 1, n - 1, COLS.length).getDisplayValues().filter(r => r[0]).map(r => { const o = {}; COLS.forEach((c, i) => o[c] = r[i]); return o; });
 }
 function genSlips_(ym) {
-  const all = slips_(), cards = {}, have = {};
+  const all = slips_(), cards = {}, have = {}, cm = {};
+  clients_().forEach(c => cm[c.counselor + '|' + c.client] = c.type);
   all.forEach(s => { if (s.ym === 'card') cards[s.name] = s.rec; else have[s.name + '|' + s.ym] = 1; });
   const ents = entries_().filter(e => e.date.indexOf(ym) === 0 && e.status !== '취소' && e.status !== '결석');
   const pay = addMonth_(ym, 1).replace('-', '.') + '.10', rows = [], made = [];
@@ -95,6 +125,7 @@ function genSlips_(ym) {
     ents.filter(e => e.counselor === name).forEach(e => {
       const memo = e.memo || '';
       let it = items.find(i => (i.kw || []).some(k => memo.indexOf(k) >= 0));
+      if (!it && cm[name + '|' + e.client]) it = items.find(i => label_(i.n) === cm[name + '|' + e.client]);
       if (!it) it = items.find(i => i.df);
       if (it) it.c++;
     });
@@ -126,9 +157,10 @@ function copyMonth_(from) {
 }
 function monthly_() {
   const props = PropertiesService.getScriptProperties(), cur = ymNow_();
-  if (props.getProperty('lastRun') === cur) return { skipped: true };
-  const r = { month: cur, slips: genSlips_(addMonth_(cur, -1)), copied: copyMonth_(cur) };
-  props.setProperty('lastRun', cur);
+  const r = { month: cur };
+  if (props.getProperty('lastRun') !== cur) { r.slips = genSlips_(addMonth_(cur, -1)); props.setProperty('lastRun', cur); }
+  const day = Number(Utilities.formatDate(new Date(), TZ, 'd')), lc = props.getProperty('lastCopy') || '2026-12';
+  if (day >= 25 && lc !== cur) { r.copied = copyMonth_(cur); props.setProperty('lastCopy', cur); }
   return r;
 }
 
@@ -152,14 +184,42 @@ function doPost(e) {
     if (op === 'gate') return out_({ ok: true });
     if (op === 'monthly') return out_({ ok: true, r: monthly_() });
 
+    /* --- 내담자 유형 (접속 비밀번호만 있으면 사용) --- */
+    if (op === 'cl_list') { const t = types_(); return out_({ ok: true, clients: clients_(), types: t.by, all: t.all }); }
+    if (op === 'cl_set') {
+      const t = types_(), sh = clSh_(), v = rows_(sh, 2), list = b.items || [b];
+      for (const it of list) {
+        const co = String(it.counselor || '').trim(), cl = String(it.client || '').trim(), ty = String(it.type || '').trim();
+        if (!co || !cl || cl.length > 40 || (ty && t.all.indexOf(ty) < 0)) return out_({ ok: false, error: '형식 오류' });
+        let row = -1;
+        for (let i = 0; i < v.length; i++) if (v[i][0] === co && v[i][1] === cl) { row = i + 2; break; }
+        if (!ty) { if (row > 0) { sh.deleteRow(row); v.splice(row - 2, 1); } continue; }
+        if (row < 0) { row = sh.getLastRow() + 1; v.push([co, cl]); }
+        sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[co, cl, ty, new Date().toISOString()]]);
+      }
+      return out_({ ok: true });
+    }
+
     /* --- 급여명세서 --- */
+    if (op === 'me_req') {
+      const name = String(b.name || '').trim();
+      if (!name || RESERVED.indexOf(name) >= 0) return out_({ ok: false, error: 'bad' });
+      const r = check_(name, b.pin, 5, 900);
+      if (r !== 'ok') return authFail_(r);
+      const memo = String(b.memo || '').trim().slice(0, 500), ym = String(b.ym || '');
+      if (!memo || !/^\d{4}-\d{2}$/.test(ym)) return out_({ ok: false, error: '형식 오류' });
+      if (reqs_().filter(x => x.name === name && x.status === 'open').length >= 10) return out_({ ok: false, error: '처리 대기 중인 요청이 너무 많아요' });
+      const sh = rqSh_();
+      sh.getRange(sh.getLastRow() + 1, 1, 1, 7).setNumberFormat('@').setValues([['q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ym, memo, new Date().toISOString(), 'open', '']]);
+      return out_({ ok: true, reqs: reqs_().filter(x => x.name === name) });
+    }
     if (op === 'ps_me') {
       const name = String(b.name || '').trim();
       if (!name || RESERVED.indexOf(name) >= 0) return out_({ ok: false, error: 'bad' });
       const r = check_(name, b.pin, 5, 900);
       if (r !== 'ok') return authFail_(r);
       const mine = slips_().filter(s => s.name === name && s.ym !== 'card').sort((a, c) => c.ym.localeCompare(a.ym)).map(s => s.rec);
-      return out_({ ok: true, name, slips: mine });
+      return out_({ ok: true, name, slips: mine, reqs: reqs_().filter(x => x.name === name) });
     }
     if (op.indexOf('ps_') === 0) {
       const r = check_('ADMIN', b.pin, 5, 1800);
@@ -175,7 +235,16 @@ function doPost(e) {
       if (op === 'ps_adm') {
         const all = slips_();
         const cards = {}; all.filter(s => s.ym === 'card').forEach(s => cards[s.name] = s.rec);
-        return out_({ ok: true, people: people_(), cards, slips: all.filter(s => s.ym !== 'card').map(s => s.rec) });
+        return out_({ ok: true, people: people_(), cards, slips: all.filter(s => s.ym !== 'card').map(s => s.rec), reqs: reqs_() });
+      }
+      if (op === 'ps_rqdone') {
+        const sh = rqSh_(), v = rows_(sh, 1);
+        for (let i = 0; i < v.length; i++) if (v[i][0] === String(b.id)) {
+          if (b.reopen) sh.getRange(i + 2, 6).setNumberFormat('@').setValue('open');
+          else sh.getRange(i + 2, 6, 1, 2).setNumberFormat('@').setValues([['done', String(b.reply || '').slice(0, 300)]]);
+          break;
+        }
+        return out_({ ok: true, reqs: reqs_() });
       }
       if (op === 'ps_save') {
         const recs = b.recs || [];
