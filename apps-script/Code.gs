@@ -239,7 +239,7 @@ function monthly_() {
   if (props.getProperty('lastRun') !== cur) { r.slips = genSlips_(addMonth_(cur, -1)); props.setProperty('lastRun', cur); }
   const day = Number(Utilities.formatDate(new Date(), TZ, 'd'));
   if (day >= 5 && props.getProperty('lastFinal') !== cur) { r.final = finalize_(addMonth_(cur, -1)); props.setProperty('lastFinal', cur); }
-  const lc = props.getProperty('lastCopy') || '2026-12';
+  const lc = props.getProperty('lastCopy') || '2026-11';
   if (day >= 25 && lc !== cur) { r.copied = copyMonth_(cur); props.setProperty('lastCopy', cur); }
   return r;
 }
