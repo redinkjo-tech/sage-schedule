@@ -34,7 +34,6 @@ function paySh_() {
   return sh;
 }
 const CLS = '내담자';   // counselor | client | type | updated  (내담자별 급여 분류)
-const RQS = '수정요청'; // id | name | ym | memo | created | status | reply  (급여명세서 수정 요청)
 function tab_(name, head) {
   const ss = ss_();
   let sh = ss.getSheetByName(name);
@@ -47,7 +46,6 @@ function tab_(name, head) {
   return sh;
 }
 const clSh_ = () => tab_(CLS, ['counselor', 'client', 'type', 'updated']);
-const rqSh_ = () => tab_(RQS, ['id', 'name', 'ym', 'memo', 'created', 'status', 'reply']);
 function rows_(sh, n) { const r = sh.getLastRow(); return r < 2 ? [] : sh.getRange(2, 1, r - 1, n).getDisplayValues(); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -87,11 +85,12 @@ function slips_() {
 }
 /* ---------- 내담자 유형 (급여 분류) : 유형 이름 = 급여 항목 이름에서 '기본 - '/'추가 - ' 를 뺀 것 ---------- */
 function label_(n) { return String(n).replace(/^(기본|추가)\s*-\s*/, '').trim(); }
+const lab_ = i => String(i.ty || label_(i.n)).trim();   // 항목의 유형 이름 (ty 가 있으면 우선)
 function clients_() { return rows_(clSh_(), 3).filter(r => r[0] && r[1]).map(r => ({ counselor: r[0], client: r[1], type: r[2] })); }
 function types_() {
   const by = {}, all = [];
   slips_().filter(s => s.ym === 'card').forEach(s => {
-    const ls = (s.rec.items || []).filter(i => !i.fx && !/수당|청소/.test(i.n)).map(i => label_(i.n));
+    const ls = (s.rec.items || []).filter(i => !i.fx && !/수당|청소/.test(i.n)).map(lab_);
     by[s.name] = ls; ls.forEach(l => { if (all.indexOf(l) < 0) all.push(l); });
   });
   return { by, all };
@@ -106,11 +105,11 @@ function applyTypeChange_(co, cl, oldTy, newTy) {
   v.forEach((r, i) => {
     if (r[0] !== co || r[1] === 'card') return;
     let rec; try { rec = JSON.parse(r[2]); } catch (e) { return; }
-    if (!rec.auto) return;
+    if (!rec.auto || rec.conf) return;
     const items = rec.items || [];
     const cnt = ents.filter(e => e.date.indexOf(r[1]) === 0 && !items.some(it => (it.kw || []).some(k => (e.memo || '').indexOf(k) >= 0))).length;
     if (!cnt) return;
-    const pick = ty => ty ? items.find(it => label_(it.n) === ty) : items.find(it => it.df);
+    const pick = ty => ty ? items.find(it => lab_(it) === ty) : items.find(it => it.df);
     const a = pick(oldTy), b = pick(newTy);
     if (!a || !b || a === b) return;
     a.c = Math.max(0, (+a.c || 0) - cnt); b.c = (+b.c || 0) + cnt;
@@ -119,7 +118,39 @@ function applyTypeChange_(co, cl, oldTy, newTy) {
   });
   return changed;
 }
-function reqs_() { return rows_(rqSh_(), 7).filter(r => r[0]).map(r => ({ id: r[0], name: r[1], ym: r[2], memo: r[3], created: r[4], status: r[5], reply: r[6] })); }
+/* 일정표 기준으로 자동 생성된 명세서의 회기를 다시 센다 (유형 분류가 있는 항목만, 직접 넣은 항목은 그대로) */
+function recount_(rec) {
+  const co = rec.name, cm = {};
+  clients_().forEach(c => { if (c.counselor === co) cm[c.client] = c.type; });
+  const items = rec.items || [], cnt = items.map(i => i.fx || 0), typed = {};
+  Object.keys(cm).forEach(k => typed[cm[k]] = 1);
+  entries_().filter(e => e.counselor === co && e.date.indexOf(rec.ym) === 0 && e.status !== '취소' && e.status !== '결석').forEach(e => {
+    const memo = e.memo || '';
+    let k = items.findIndex(i => (i.kw || []).some(w => memo.indexOf(w) >= 0));
+    if (k < 0 && cm[e.client]) k = items.findIndex(i => lab_(i) === cm[e.client]);
+    if (k < 0) k = items.findIndex(i => i.df);
+    if (k >= 0) cnt[k]++;
+  });
+  let changed = false;
+  items.forEach((i, k) => {
+    if (i.fx || !(i.df || (i.kw && i.kw.length) || typed[lab_(i)])) return;
+    if ((+i.c || 0) !== cnt[k]) { i.c = cnt[k]; changed = true; }
+  });
+  return changed;
+}
+const dayOfMonth_ = () => Number(Utilities.formatDate(new Date(), TZ, 'd'));
+/* 본인 명세서 + 확인 기간(전달 명세서, 매월 1~4일). 확인 전이면 일정표 기준으로 다시 계산해서 보여준다 */
+function mine_(name) {
+  const prev = addMonth_(ymNow_(), -1), open = dayOfMonth_() <= 4, sh = paySh_(), n = sh.getLastRow(), out = [];
+  if (n >= 2) sh.getRange(2, 1, n - 1, 3).getDisplayValues().forEach((r, i) => {
+    if (r[0] !== name || r[1] === 'card') return;
+    let rec; try { rec = JSON.parse(r[2]); } catch (e) { return; }
+    if (open && r[1] === prev && rec.auto && !rec.conf && recount_(rec)) sh.getRange(i + 2, 3, 1, 2).setNumberFormat('@').setValues([[JSON.stringify(rec), new Date().toISOString()]]);
+    out.push(rec);
+  });
+  out.sort((a, c) => c.ym.localeCompare(a.ym));
+  return { slips: out, win: { ym: prev, open } };
+}
 function authFail_(res) { return out_({ ok: false, error: res === 'locked' ? 'locked' : 'bad' }); }
 
 /* ---------- 매월 자동 작업 (앱에 처음 접속하는 순간 실행) ----------
@@ -148,7 +179,7 @@ function genSlips_(ym) {
     ents.filter(e => e.counselor === name).forEach(e => {
       const memo = e.memo || '';
       let it = items.find(i => (i.kw || []).some(k => memo.indexOf(k) >= 0));
-      if (!it && cm[name + '|' + e.client]) it = items.find(i => label_(i.n) === cm[name + '|' + e.client]);
+      if (!it && cm[name + '|' + e.client]) it = items.find(i => lab_(i) === cm[name + '|' + e.client]);
       if (!it) it = items.find(i => i.df);
       if (it) it.c++;
     });
@@ -228,25 +259,27 @@ function doPost(e) {
     }
 
     /* --- 급여명세서 --- */
-    if (op === 'me_req') {
+    if (op === 'me_conf') {
       const name = String(b.name || '').trim();
       if (!name || RESERVED.indexOf(name) >= 0) return out_({ ok: false, error: 'bad' });
       const r = check_(name, b.pin, 5, 900);
       if (r !== 'ok') return authFail_(r);
-      const memo = String(b.memo || '').trim().slice(0, 500), ym = String(b.ym || '');
-      if (!memo || !/^\d{4}-\d{2}$/.test(ym)) return out_({ ok: false, error: '형식 오류' });
-      if (reqs_().filter(x => x.name === name && x.status === 'open').length >= 10) return out_({ ok: false, error: '처리 대기 중인 요청이 너무 많아요' });
-      const sh = rqSh_();
-      sh.getRange(sh.getLastRow() + 1, 1, 1, 7).setNumberFormat('@').setValues([['q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ym, memo, new Date().toISOString(), 'open', '']]);
-      return out_({ ok: true, reqs: reqs_().filter(x => x.name === name) });
+      if (dayOfMonth_() > 4) return out_({ ok: false, error: '확인 기간(매월 1~4일)이 지났어요' });
+      const prev = addMonth_(ymNow_(), -1), sh = paySh_(), v = rows_(sh, 2);
+      for (let i = 0; i < v.length; i++) if (v[i][0] === name && v[i][1] === prev) {
+        const rec = JSON.parse(sh.getRange(i + 2, 3).getDisplayValue());
+        rec.conf = new Date().toISOString();
+        sh.getRange(i + 2, 3, 1, 2).setNumberFormat('@').setValues([[JSON.stringify(rec), new Date().toISOString()]]);
+        break;
+      }
+      return out_(Object.assign({ ok: true, name }, mine_(name)));
     }
     if (op === 'ps_me') {
       const name = String(b.name || '').trim();
       if (!name || RESERVED.indexOf(name) >= 0) return out_({ ok: false, error: 'bad' });
       const r = check_(name, b.pin, 5, 900);
       if (r !== 'ok') return authFail_(r);
-      const mine = slips_().filter(s => s.name === name && s.ym !== 'card').sort((a, c) => c.ym.localeCompare(a.ym)).map(s => s.rec);
-      return out_({ ok: true, name, slips: mine, reqs: reqs_().filter(x => x.name === name) });
+      return out_(Object.assign({ ok: true, name }, mine_(name)));
     }
     if (op.indexOf('ps_') === 0) {
       const r = check_('ADMIN', b.pin, 5, 1800);
@@ -262,16 +295,7 @@ function doPost(e) {
       if (op === 'ps_adm') {
         const all = slips_();
         const cards = {}; all.filter(s => s.ym === 'card').forEach(s => cards[s.name] = s.rec);
-        return out_({ ok: true, people: people_(), cards, slips: all.filter(s => s.ym !== 'card').map(s => s.rec), reqs: reqs_() });
-      }
-      if (op === 'ps_rqdone') {
-        const sh = rqSh_(), v = rows_(sh, 1);
-        for (let i = 0; i < v.length; i++) if (v[i][0] === String(b.id)) {
-          if (b.reopen) sh.getRange(i + 2, 6).setNumberFormat('@').setValue('open');
-          else sh.getRange(i + 2, 6, 1, 2).setNumberFormat('@').setValues([['done', String(b.reply || '').slice(0, 300)]]);
-          break;
-        }
-        return out_({ ok: true, reqs: reqs_() });
+        return out_({ ok: true, people: people_(), cards, slips: all.filter(s => s.ym !== 'card').map(s => s.rec) });
       }
       if (op === 'ps_save') {
         const recs = b.recs || [];

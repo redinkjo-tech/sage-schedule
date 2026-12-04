@@ -189,6 +189,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}
 .rq{background:#faf6f1;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;text-align:left}
 .rq .tg{font-size:11px;border-radius:999px;padding:1px 8px;background:#fde7ea;color:#c0504d;margin-left:6px;white-space:nowrap}.rq.done .tg{background:#e3f3ea;color:#3b9b6d}
 .rq .rr{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.rq .rr input{flex:1;min-width:120px;font-size:13px}
+.cfbox{background:#fff8ec;border:1px solid #f0dcae;border-radius:14px;padding:14px;border-top:1px solid #f0dcae}.cfmsg{font-size:13px;line-height:1.6}.cfok{background:#e3f3ea;color:#2f7d56;border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px}
 .alrt{position:fixed;inset:0;z-index:260;background:rgba(40,30,25,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .alb{background:#fff;border-radius:22px;padding:24px;max-width:460px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center}
 .alb h3{font-size:18px;margin:4px 0 12px}.alb ul{list-style:none;padding:0;margin:0 0 14px;text-align:left}.alb li{background:#fdf1f4;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
@@ -219,6 +220,7 @@ const COUNSELORS=[
  {name:'조인주',role:'상담사',tags:['청소년상담사 1급','전문상담사 2급','임상심리사 2급','직업상담사 2급'],color:'#9b7fd1'},
  {name:'장정문',role:'상담사',tags:['가족상담사 2급','MBTI 일반강사','에니어그램 일반강사'],color:'#d9776a'},
  {name:'이수남',role:'상담사',tags:['정교사 2급','청소년상담사 2급','인지심리학전공'],color:'#4aa59a'},
+ {name:'손정희',role:'언어재활사',tags:['언어재활사'],color:'#c0709f'},
  {name:'기타',role:'상담사 / 상담 외 일정',tags:[],color:'#8e95a3'}
 ];
 const CMAP=Object.fromEntries(COUNSELORS.map(c=>[c.name,c]));
@@ -550,7 +552,7 @@ async function monthlyKick(){
  try{const r=await payApi({op:'monthly'});if(r.ok){localStorage.setItem('sage_mk',d);if(r.r&&r.r.copied)sheetLoad(false)}}catch(e){}
 }
 /* ===== 급여명세서 ===== */
-const PM={step:'login',name:'',pin:'',reqs:[],alert:false,slips:[],ym:'',adm:null,f:null,msg:'',tm:0};
+const PM={step:'login',name:'',pin:'',win:null,slips:[],ym:'',adm:null,f:null,msg:'',tm:0};
 const n0=n=>Math.round(+n||0).toLocaleString('ko-KR');
 const prevYm=()=>{const d=new Date(today.getFullYear(),today.getMonth()-1,1);return ym(d)};
 const payDefault=y=>{const [Y,M]=y.split('-').map(Number),d=new Date(Y,M,1);return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.10'};
@@ -581,7 +583,7 @@ function slipHtml(rec){
   <div class="snet"><span>실수령액</span><b>${n0(c.net)}원</b></div>
   <div class="sft">세이지심리상담센터 · 과세 항목에 소득세 3% + 지방소득세 0.3% 를 원천징수합니다.</div></div>`;
 }
-const payClose=()=>{clearTimeout(PM.tm);const o=$('#pay');if(o)o.classList.remove('on');PM.slips=[];PM.adm=null;PM.f=null;PM.name='';PM.pin='';PM.reqs=[];PM.alert=false;const b=$('#pbox');if(b)b.innerHTML=''};
+const payClose=()=>{clearTimeout(PM.tm);const o=$('#pay');if(o)o.classList.remove('on');PM.slips=[];PM.adm=null;PM.f=null;PM.name='';PM.pin='';PM.win=null;const b=$('#pbox');if(b)b.innerHTML=''};
 const payOpen=()=>{PM.step='login';PM.msg='';$('#pay').classList.add('on');payRender()};
 function payIdle(){clearTimeout(PM.tm);PM.tm=setTimeout(()=>{payClose();toast('보안을 위해 급여명세서를 닫았어요')},300000)}
 async function payApi(body){
@@ -605,33 +607,22 @@ function payRender(){
  if(PM.step==='view'){
   const sl=PM.slips,cur=sl.find(s=>s.ym===PM.ym)||sl[0];
   b.innerHTML=head('💰 '+esc(PM.name)+' 님 급여명세서')+(sl.length?`<div class="pctl noprint"><div class="chips">${sl.map(s=>{const [y,m]=s.ym.split('-');return `<button class="chip ${cur&&s.ym===cur.ym?'on':''}" style="--cc:#e8829a" data-pa="ym" data-ym="${s.ym}">${y}.${m}</button>`}).join('')}</div>
-  <div style="flex:1"></div><button class="btn sm" data-pa="print">🖨 인쇄 / PDF 저장</button></div>${slipHtml(cur)}${reqBox(cur)}`:'<div class="empty">등록된 급여명세서가 없습니다.</div>');
+  <div style="flex:1"></div><button class="btn sm" data-pa="print">🖨 인쇄 / PDF 저장</button></div>${slipHtml(cur)}${confBox(cur)}`:'<div class="empty">등록된 급여명세서가 없습니다.</div>');
   return;
  }
  if(PM.step==='admin')adminRender(b,head);
 }
 const dFmt=t=>{const d=new Date(t);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()};
-function reqBox(cur){
- const mine=PM.reqs.filter(q=>q.ym===cur.ym);
- return `<div class="rqbox noprint"><div class="alab">✏️ 수정 요청</div>
- <div class="hint" style="margin-bottom:8px">내용이 틀리거나 빠진 게 있으면 적어 주세요. 관리자에게 전달돼요.</div>
- ${mine.map(q=>`<div class="rq ${q.status}"><b>${dFmt(q.created)}</b> ${esc(q.memo)}<span class="tg">${q.status==='done'?'처리 완료':'접수됨'}</span>${q.reply?`<div class="hint" style="margin-top:3px">↳ 답변: ${esc(q.reply)}</div>`:''}</div>`).join('')}
- <textarea id="rqMemo" maxlength="500" placeholder="예) 3/12 상담 1회가 빠져 있어요"></textarea>
- <div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn sm" data-pa="rqsend">요청 보내기</button></div>
+function confBox(cur){
+ const w=PM.win||{};
+ if(!w.ym||cur.ym!==w.ym)return '';
+ const [y,m]=cur.ym.split('-');
+ if(cur.conf)return `<div class="rqbox noprint"><div class="cfok">✅ ${+m}월 급여명세서를 ${dFmt(cur.conf)}에 확인했어요</div></div>`;
+ if(!w.open)return `<div class="rqbox noprint"><div class="hint">확인 기간(매월 1~4일)이 지났어요. 내용이 다르면 관리자에게 알려 주세요.</div></div>`;
+ return `<div class="rqbox cfbox noprint"><div class="alab">📋 ${+m}월 급여명세서 확인 <small class="hint">· 매월 4일까지</small></div>
+ <div class="cfmsg">위 내용이 <b>맞으면</b> 아래 <b>확인</b> 버튼을 눌러 주세요.<br><b>다르면</b> 일정표에서 해당 상담을 먼저 수정한 뒤(날짜·상태·내담자 유형), <b>일정 기준으로 다시 계산</b>을 눌러 바뀐 내용을 확인하고 <b>확인</b>을 눌러 주세요.</div>
+ <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm gray" data-pa="cfref">🔄 일정 기준으로 다시 계산</button><div style="flex:1"></div><button class="btn" data-pa="cfok">✔ 확인했어요</button></div>
  <div class="gmsg ok" id="rqMsg"></div></div>`;
-}
-function reqAdmin(a){
- const open=(a.reqs||[]).filter(q=>q.status==='open'),done=(a.reqs||[]).filter(q=>q.status!=='open').slice(-5).reverse();
- if(!open.length&&!done.length)return '';
- const one=q=>`<div class="rq ${q.status}"><b>${esc(q.name)}</b> · ${+q.ym.slice(5)}월분 <small class="hint">${dFmt(q.created)}</small><span class="tg">${q.status==='done'?'처리 완료':'대기'}</span><div style="margin-top:3px">${esc(q.memo)}</div>${q.reply?`<div class="hint">↳ 답변: ${esc(q.reply)}</div>`:''}
-  <div class="rr">${q.status==='open'?`<input data-rid="${esc(q.id)}" placeholder="답변 (선택)"><button class="btn sm gray" data-pa="rqopen" data-name="${esc(q.name)}" data-ym="${esc(q.ym)}">명세서 열기</button><button class="btn sm" data-pa="rqdone" data-id="${esc(q.id)}">처리 완료</button>`:`<button class="btn sm gray" data-pa="rqreopen" data-id="${esc(q.id)}">다시 열기</button>`}</div></div>`;
- return `<div class="asec"><div class="alab">📩 수정 요청 ${open.length?'<span style="color:#c0504d">('+open.length+'건 대기)</span>':''}</div>${open.map(one).join('')}${done.length?'<div class="hint" style="margin:8px 0 4px">최근 처리된 요청</div>'+done.map(one).join(''):''}</div>`;
-}
-function reqAlert(a){
- const open=(a.reqs||[]).filter(q=>q.status==='open');
- if(!PM.alert||!open.length)return '';
- return `<div class="alrt noprint"><div class="alb"><div style="font-size:34px">🔔</div><h3>급여명세서 수정 요청 ${open.length}건이 있어요</h3>
- <ul>${open.map(q=>`<li><b>${esc(q.name)}</b> · ${+q.ym.slice(5)}월분<div>${esc(q.memo)}</div></li>`).join('')}</ul><button class="btn" data-pa="alclose">확인</button></div></div>`;
 }
 function blankForm(name,y){
  const a=PM.adm,sl=a.slips.find(s=>s.name===name&&s.ym===y),cd=a.cards[name];
@@ -641,8 +632,8 @@ function blankForm(name,y){
 }
 function adminRender(b,head){
  const a=PM.adm,f=PM.f,[y,m]=f.ym.split('-');
- const st=a.people.map(p=>{const s=a.slips.find(x=>x.name===p&&x.ym===f.ym);return `<button class="chip ${p===f.name?'on':''}" style="--cc:#e8829a" data-pa="loadp" data-name="${esc(p)}">${esc(p)} ${s?'<small>✓ '+n0(calc(s).net)+'</small>':'<small>미작성</small>'}</button>`}).join('');
- b.innerHTML=head('🔑 급여명세서 관리')+reqAdmin(a)+`
+ const st=a.people.map(p=>{const s=a.slips.find(x=>x.name===p&&x.ym===f.ym);return `<button class="chip ${p===f.name?'on':''}" style="--cc:#e8829a" data-pa="loadp" data-name="${esc(p)}">${esc(p)} ${s?'<small>'+(s.conf?'✅ ':'✓ ')+n0(calc(s).net)+'</small>':'<small>미작성</small>'}</button>`}).join('');
+ b.innerHTML=head('🔑 급여명세서 관리')+`
  <div class="asec"><div class="alab">1. 월 선택</div><div class="row" style="gap:8px;flex-wrap:wrap"><input type="month" id="aYm" value="${f.ym}"><span class="hint">${+y}년 ${+m}월분 · 아래 이름을 눌러 작성</span></div>
  <div class="chips" style="margin-top:10px">${st}</div></div>
  <div class="asec" id="aEdit"><div class="alab">2. ${esc(f.name)} 님 · ${+m}월 회기 입력</div>
@@ -656,7 +647,7 @@ function adminRender(b,head){
  <div class="asec"><div class="alab">비밀번호 관리</div><div class="row" style="gap:8px;flex-wrap:wrap">
   <input id="sName" list="sList" placeholder="이름 (새 이름 입력 시 추가)" style="width:190px"><datalist id="sList">${a.people.map(p=>`<option value="${esc(p)}">`).join('')}<option value="ADMIN"><option value="GATE"></datalist>
   <input id="sPin" type="password" inputmode="numeric" maxlength="4" placeholder="새 비밀번호 4자리" style="width:150px"><button class="btn sm" data-pa="setpin">변경</button></div>
-  <div class="hint" style="margin-top:6px">ADMIN = 관리자 비밀번호 · GATE = 처음 접속 비밀번호 (변경하면 접속 중인 모두가 다시 입력해야 해요)</div></div>${reqAlert(a)}`;
+  <div class="hint" style="margin-top:6px">ADMIN = 관리자 비밀번호 · GATE = 처음 접속 비밀번호 (변경하면 접속 중인 모두가 다시 입력해야 해요)</div></div>`;
 }
 function adminPrev(){const f=PM.f;$('#aPrev').innerHTML=slipHtml(f);f.items.forEach((i,k)=>{const e=$('#am'+k);if(e)e.textContent=n0(i.u*i.p/100*i.c)})}
 async function adminReload(){const r=await payApi({op:'ps_adm',pin:PM.apin});if(r.ok)PM.adm=r}
@@ -673,28 +664,20 @@ async function payAct(a,el){
   const name=$('#pName').value.trim(),pin=$('#pPin').value.trim();
   if(!name||!/^\d{4}$/.test(pin)){PM.msg='이름과 4자리 비밀번호를 입력해 주세요';payRender();return}
   el.disabled=true;const r=await payApi({op:'ps_me',name,pin});
-  if(r.ok){PM.name=r.name;PM.pin=pin;PM.reqs=r.reqs||[];PM.slips=r.slips;PM.ym=r.slips[0]?.ym||'';PM.step='view';PM.msg=''}else PM.msg=errMsg(r);
+  if(r.ok){PM.name=r.name;PM.pin=pin;PM.win=r.win||null;PM.slips=r.slips;PM.ym=r.slips[0]?.ym||'';PM.step='view';PM.msg=''}else PM.msg=errMsg(r);
   payRender();
  }
  else if(a==='adminenter'){
   const pin=$('#pPin').value.trim();
   if(!/^\d{4}$/.test(pin)){PM.msg='4자리 비밀번호를 입력해 주세요';payRender();return}
   el.disabled=true;const r=await payApi({op:'ps_adm',pin});
-  if(r.ok){PM.adm=r;PM.apin=pin;PM.alert=(r.reqs||[]).some(q=>q.status==='open');PM.step='admin';PM.msg='';PM.f=blankForm(r.people[0],prevYm())}else PM.msg=r.error==='locked'?'시도 횟수를 초과했어요. 잠시 후 다시 시도해 주세요':'비밀번호가 맞지 않습니다';
+  if(r.ok){PM.adm=r;PM.apin=pin;PM.step='admin';PM.msg='';PM.f=blankForm(r.people[0],prevYm())}else PM.msg=r.error==='locked'?'시도 횟수를 초과했어요. 잠시 후 다시 시도해 주세요':'비밀번호가 맞지 않습니다';
   payRender();
  }
- else if(a==='rqsend'){
-  const memo=($('#rqMemo').value||'').trim();if(!memo){toast('수정할 내용을 적어 주세요');return}
-  const cur=PM.slips.find(s=>s.ym===PM.ym)||PM.slips[0];el.disabled=true;
-  const r=await payApi({op:'me_req',name:PM.name,pin:PM.pin,ym:cur.ym,memo});
-  if(r.ok){PM.reqs=r.reqs||[];payRender();const m=$('#rqMsg');if(m)m.textContent='요청을 보냈어요 ✓ 관리자가 확인하면 알려드려요'}else{el.disabled=false;toast(r.error==='locked'?'잠시 후 다시 시도해 주세요':(r.error||'보내지 못했습니다'))}
- }
- else if(a==='alclose'){PM.alert=false;payRender()}
- else if(a==='rqopen'){PM.f=blankForm(el.dataset.name,el.dataset.ym);PM.msg='';PM.alert=false;payRender();const e=$('#aEdit');if(e)e.scrollIntoView({behavior:'smooth'})}
- else if(a==='rqdone'||a==='rqreopen'){
-  const inp=el.closest('.rq').querySelector('[data-rid]');
-  const r=await payApi({op:'ps_rqdone',pin:PM.apin,id:el.dataset.id,reply:inp?inp.value:'',reopen:a==='rqreopen'});
-  if(r.ok){PM.adm.reqs=r.reqs;payRender()}else toast('처리하지 못했습니다')
+ else if(a==='cfref'||a==='cfok'){
+  el.disabled=true;const r=await payApi(a==='cfok'?{op:'me_conf',name:PM.name,pin:PM.pin}:{op:'ps_me',name:PM.name,pin:PM.pin});
+  if(r.ok){PM.slips=r.slips;PM.win=r.win||null;payRender();const m=$('#rqMsg');if(m)m.textContent=a==='cfok'?'확인했어요 ✓':'일정 기준으로 다시 계산했어요'}
+  else{el.disabled=false;toast(r.error==='locked'?'잠시 후 다시 시도해 주세요':(r.error||'처리하지 못했습니다'))}
  }
  else if(a==='loadp'){PM.f=blankForm(el.dataset.name,PM.f.ym);PM.msg='';payRender()}
  else if(a==='newitem'){PM.f.items.push({n:'추가 - 새 항목',u:0,p:100,t:1,c:0});payRender()}
