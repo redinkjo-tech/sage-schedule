@@ -193,6 +193,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}
 .alrt{position:fixed;inset:0;z-index:260;background:rgba(40,30,25,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .alb{background:#fff;border-radius:22px;padding:24px;max-width:460px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center}
 .alb h3{font-size:18px;margin:4px 0 12px}.alb ul{list-style:none;padding:0;margin:0 0 14px;text-align:left}.alb li{background:#fdf1f4;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+.tyc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.tyl{font-size:11px;color:var(--mute);width:56px;flex:none}.tyc .chip{padding:4px 11px;font-size:13px}
 .ctyg{margin:12px 0 4px;font-weight:700}.ctyr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.ctyr select{width:150px;font-size:14px}.ctyr.un select{border-color:#e8829a;background:#fdf1f4}
 @media(max-width:760px){.slip .hm{display:none}.slip{padding:16px 10px}.pbox{padding:16px 12px;border-radius:16px}.sinfo,.agrid{grid-template-columns:1fr}.stt{font-size:18px}.snet b{font-size:20px}}
 @media print{
@@ -406,10 +407,10 @@ function listView(){
 }
 
 /* ===== 내담자 유형 (급여 분류 기준) ===== */
-let CL={map:{},types:{},all:[]};
-async function clLoad(){try{const r=await payApi({op:'cl_list'});if(r.ok){CL.map={};r.clients.forEach(c=>CL.map[c.counselor+'|'+c.client]=c.type);CL.types=r.types||{};CL.all=r.all||[]}}catch(e){}}
-const tyList=who=>(CL.types[who]&&CL.types[who].length)?CL.types[who]:CL.all;
-const tyChips=(who,cur)=>tyList(who).map(t=>`<button type="button" class="chip ${t===cur?'on':''}" style="--cc:#6f9bc0" data-v="${esc(t)}">${esc(t)}</button>`).join('')||'<span class="hint">유형 목록을 불러오는 중…</span>';
+let CL={map:{},cats:[],all:[]};
+async function clLoad(){try{const r=await payApi({op:'cl_list'});if(r.ok){CL.map={};r.clients.forEach(c=>CL.map[c.counselor+'|'+c.client]=c.type);CL.cats=r.cats||[];CL.all=r.all||[]}}catch(e){}}
+const tyList=()=>CL.all;
+const tyChips=(who,cur)=>CL.cats.map(c=>`<div class="tyc"><span class="tyl">${esc(c.cat)}</span>${c.types.map(t=>`<button type="button" class="chip ${t===cur?'on':''}" style="--cc:#6f9bc0" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`).join('')||'<span class="hint">유형 목록을 불러오는 중…</span>';
 async function clSave(who,client,ty){
  if(!who||!client||who==='기타'||CL.map[who+'|'+client]===ty||(!ty&&!CL.map[who+'|'+client]))return;
  try{const r=await payApi({op:'cl_set',counselor:who,client,type:ty});if(r.ok){if(ty)CL.map[who+'|'+client]=ty;else delete CL.map[who+'|'+client];if(r.adj)toast('급여명세서 '+r.adj+'건에도 반영했어요');return true}toast('유형을 저장하지 못했습니다')}catch(e){if(e.message!=='auth')toast('유형을 저장하지 못했습니다')}
@@ -421,7 +422,7 @@ function ctyOpen(){
  const groups={};list.forEach(([co,cl])=>(groups[co]=groups[co]||[]).push(cl));
  const un=list.filter(([co,cl])=>!CL.map[co+'|'+cl]).length;
  openModal(`<h2>🏷 내담자 관리</h2><p class="hint">급여명세서의 항목(발달·일반 등)을 나누는 기준입니다. 바꾸면 바로 저장돼요. ${un?'<b style="color:#c0504d">미분류 '+un+'명</b>':'모두 분류되어 있어요'}</p>
- ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span>${esc(cl)}</span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${tyList(co).map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`}).join('')}`).join('')}
+ ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span>${esc(cl)}</span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button></div>`);
 }
 

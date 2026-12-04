@@ -87,13 +87,19 @@ function slips_() {
 function label_(n) { return String(n).replace(/^(기본|추가)\s*-\s*/, '').trim(); }
 const lab_ = i => String(i.ty || label_(i.n)).trim();   // 항목의 유형 이름 (ty 가 있으면 우선)
 function clients_() { return rows_(clSh_(), 3).filter(r => r[0] && r[1]).map(r => ({ counselor: r[0], client: r[1], type: r[2] })); }
+/* 상담 유형별 단가·지급비율 (모든 상담사 공통): [대분류, 유형, 단가, 비율%] */
+const RATES = [
+  ['일반', '아동일반', 60000, 55], ['일반', '성인일반', 80000, 55],
+  ['바우처', '발달재활', 60000, 55], ['바우처', '아청심', 60000, 55], ['바우처', '교육청', 60000, 55], ['바우처', '방과후', 60000, 55], ['바우처', '성인심리', 80000, 55],
+  ['정신건강', '정신건강1급', 80000, 65], ['정신건강', '정신건강2급', 70000, 65],
+  ['언어', '언어일반', 55000, 55], ['언어', '언어발달재활', 55000, 55], ['언어', '언어아청심', 55000, 55], ['언어', '언어영유아', 55000, 55], ['언어', '언어검사', 55000, 55],
+  ['검사', '종검', 400000, 52.5], ['검사', '지능', 200000, 50], ['검사', '굿네이버스종검', 300000, 70],
+  ['기타', '2인그룹', 120000, 55], ['기타', '3인그룹', 180000, 55], ['기타', '4인그룹', 240000, 55], ['기타', '부부상담', 160000, 55], ['기타', '가족상담', 240000, 55]
+];
 function types_() {
-  const by = {}, all = [];
-  slips_().filter(s => s.ym === 'card').forEach(s => {
-    const ls = (s.rec.items || []).filter(i => !i.fx && !/수당|청소/.test(i.n)).map(lab_);
-    by[s.name] = ls; ls.forEach(l => { if (all.indexOf(l) < 0) all.push(l); });
-  });
-  return { by, all };
+  const cats = [], all = [];
+  RATES.forEach(r => { let c = cats.find(x => x.cat === r[0]); if (!c) { c = { cat: r[0], types: [] }; cats.push(c); } c.types.push(r[1]); all.push(r[1]); });
+  return { cats, all };
 }
 /* 내담자 유형을 바꾸면, 자동 생성된 명세서(auto)의 회기도 같이 옮긴다 (직접 고친 값은 그대로 두고 그 내담자 횟수만 이동) */
 function applyTypeChange_(co, cl, oldTy, newTy) {
@@ -239,7 +245,7 @@ function doPost(e) {
     if (op === 'monthly') return out_({ ok: true, r: monthly_() });
 
     /* --- 내담자 유형 (접속 비밀번호만 있으면 사용) --- */
-    if (op === 'cl_list') { const t = types_(); return out_({ ok: true, clients: clients_(), types: t.by, all: t.all }); }
+    if (op === 'cl_list') { const t = types_(); return out_({ ok: true, clients: clients_(), cats: t.cats, all: t.all }); }
     if (op === 'cl_set') {
       const t = types_(), sh = clSh_(), v = rows_(sh, 3), list = b.items || [b], adj = [];
       for (const it of list) {
