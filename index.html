@@ -424,7 +424,7 @@ function ctyOpen(){
  const groups={};list.forEach(([co,cl])=>(groups[co]=groups[co]||[]).push(cl));
  const un=list.filter(([co,cl])=>!CL.map[co+'|'+cl]).length;
  openModal(`<h2>🏷 내담자 관리</h2><p class="hint">급여명세서의 항목(발달·일반 등)을 나누는 기준입니다. 바꾸면 바로 저장돼요. ${un?'<b style="color:#c0504d">미분류 '+un+'명</b>':'모두 분류되어 있어요'}</p>
- ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span>${esc(cl)}</span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
+ ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span>${esc(cl)} <button class="btn sm gray" data-rn="${esc(co)}|${esc(cl)}" title="이름 바꾸기" style="padding:1px 6px">✏️</button></span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button></div>`);
 }
 
@@ -471,7 +471,7 @@ function openDay(k){
 function bind(){}
 document.addEventListener('input',e=>{if(e.target.id!=='fClient')return;const who=document.querySelector('#fWho .chip.on')?.dataset.v,t=CL.map[who+'|'+e.target.value.trim()];if(t&&$('#fTy'))$('#fTy').innerHTML=tyChips(who,t)});
 document.addEventListener('click',async ev=>{
- const el=ev.target.closest('[data-act],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
+ const el=ev.target.closest('[data-act],[data-rn],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
  if(el.closest('#fTy')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fTy .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
  if(el.closest('#fDays')){el.classList.toggle('on');updPrev();return}
  if(el.closest('#fSt')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fSt .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
@@ -491,6 +491,9 @@ document.addEventListener('click',async ev=>{
  else if(a==='day'){openDay(v)}
  else if(a==='add'){openModal(entryForm({date:el.dataset.date}))}
  else if(a==='cty'){ctyOpen()}
+ else if(el.dataset.rn){const [co,old]=el.dataset.rn.split('|');const nn=(prompt(co+' 선생님의 내담자 ''+old+'' 이름을 바꿉니다.
+일정·유형·급여명세서에 모두 같이 반영돼요.
+새 이름:',old)||'').trim();if(!nn||nn===old)return;if(CL.map[co+'|'+nn]&&!confirm('이미 있는 이름이에요. 합쳐서 한 명으로 처리할까요?'))return;const ty=CL.map[co+'|'+old]||CL.map[co+'|'+nn]||'';const ids=entries.filter(x=>x.counselor===co&&x.client===old);for(const x of ids)await guard(store.upd(x.id,{client:nn}));if(ty){await clSave(co,nn,ty)}await clSave(co,old,'');toast(ids.length+'건의 일정 이름을 바꿨어요');ctyOpen();render()}
  else if(a==='edit'){const e=entries.find(x=>x.id===id);ui.edit=id;openModal(entryForm(e))}
  else if(a==='close'){closeModal()}
   else if(a==='del'){const e=entries.find(x=>x.id===id);if(el.dataset.sure){await guard(store.del(id))}else{el.dataset.sure='1';el.textContent='정말 삭제?';setTimeout(()=>{if(el.isConnected){delete el.dataset.sure;el.textContent='삭제'}},3000)}}
