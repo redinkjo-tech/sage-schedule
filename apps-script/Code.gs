@@ -106,7 +106,7 @@ function applyTypeChange_(co, cl, oldTy, newTy) {
   const sh = paySh_(), n = sh.getLastRow();
   if (n < 2 || oldTy === newTy) return 0;
   const v = sh.getRange(2, 1, n - 1, 3).getDisplayValues();
-  const ents = entries_().filter(e => e.counselor === co && e.client === cl && e.status !== '취소' && e.status !== '결석');
+  const ents = entries_().filter(e => e.counselor === co && e.client === cl && e.status !== '취소' && e.status !== '결석' && (e.type || '').slice(-1) !== '!');
   let changed = 0;
   v.forEach((r, i) => {
     if (r[0] !== co || r[1] === 'card') return;
@@ -133,7 +133,9 @@ function recount_(rec) {
   entries_().filter(e => e.counselor === co && e.date.indexOf(rec.ym) === 0 && e.status !== '취소' && e.status !== '결석').forEach(e => {
     const memo = e.memo || '';
     let k = items.findIndex(i => (i.kw || []).some(w => memo.indexOf(w) >= 0));
-    if (k < 0 && cm[e.client]) k = items.findIndex(i => lab_(i) === cm[e.client]);
+    const ov = (e.type || '').slice(-1) === '!' ? e.type.slice(0, -1) : '', ct = ov || cm[e.client];
+    if (ov) typed[ov] = 1;
+    if (k < 0 && ct) k = items.findIndex(i => lab_(i) === ct);
     if (k < 0) k = items.findIndex(i => i.df);
     if (k >= 0) cnt[k]++;
   });
