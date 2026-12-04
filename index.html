@@ -459,12 +459,25 @@ function listView(){
 let CL={map:{},cats:[],all:[]};
 async function clLoad(){try{const r=await payApi({op:'cl_list'});if(r.ok){CL.map={};r.clients.forEach(c=>CL.map[c.counselor+'|'+c.client]=c.type);CL.cats=r.cats||[];CL.all=r.all||[]}}catch(e){}}
 const tyList=()=>CL.all;
-const tyOf=e=>e.counselor==='기타'?'기타':(CL.map[e.counselor+'|'+e.client]||'미분류');
+const tyOvr=e=>!!(e.type&&e.type.slice(-1)==='!');
+const tyOf=e=>e.counselor==='기타'?'기타':(tyOvr(e)?e.type.slice(0,-1):(CL.map[e.counselor+'|'+e.client]||'미분류'));
 const tyChips=(who,cur)=>CL.cats.map(c=>`<div class="tyc"><span class="tyl">${esc(c.cat)}</span>${c.types.map(t=>`<button type="button" class="chip ${t===cur?'on':''}" style="--cc:#6f9bc0" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`).join('')||'<span class="hint">유형 목록을 불러오는 중…</span>';
 async function clSave(who,client,ty){
  if(!who||!client||who==='기타'||CL.map[who+'|'+client]===ty||(!ty&&!CL.map[who+'|'+client]))return;
  try{const r=await payApi({op:'cl_set',counselor:who,client,type:ty});if(r.ok){if(ty)CL.map[who+'|'+client]=ty;else delete CL.map[who+'|'+client];if(r.adj)toast('급여명세서 '+r.adj+'건에도 반영했어요');return true}toast('유형을 저장하지 못했습니다')}catch(e){if(e.message!=='auth')toast('유형을 저장하지 못했습니다')}
 }
+
+/* ===== 내담자 삭제 / 일괄 처리 ===== */
+async function delClients(pairs){
+ const ids=[];pairs.forEach(([co,cl])=>entries.filter(e=>e.counselor===co&&e.client===cl).forEach(e=>ids.push(e.id)));
+ const names=pairs.map(p=>p[1]).slice(0,5).join(', ')+(pairs.length>5?' 외 '+(pairs.length-5)+'명':'');
+ if(!confirm('내담자 '+pairs.length+'명('+names+')을 삭제합니다.\n등록된 모든 일정 '+ids.length+'건과 유형 정보가 함께 지워지고, 되돌릴 수 없어요.\n삭제할까요?'))return false;
+ for(const id of ids)await guard(store.del(id));
+ for(const [co,cl] of pairs)await clSave(co,cl,'');
+ toast('내담자 '+pairs.length+'명, 일정 '+ids.length+'건을 삭제했어요');
+ return true;
+}
+const ckPairs=()=>[...document.querySelectorAll('.cbk:checked')].map(c=>c.dataset.ck.split('|'));
 function ctyOpen(){
  const seen={},list=[];entries.forEach(e=>{if(e.counselor==='기타'||!e.client)return;const k=e.counselor+'|'+e.client;if(!seen[k]){seen[k]=1;list.push([e.counselor,e.client])}});
  const ord=n=>{const i=COUNSELORS.findIndex(c=>c.name===n);return i<0?99:i};
@@ -472,7 +485,8 @@ function ctyOpen(){
  const groups={};list.forEach(([co,cl])=>(groups[co]=groups[co]||[]).push(cl));
  const un=list.filter(([co,cl])=>!CL.map[co+'|'+cl]).length;
  openModal(`<h2>🏷 내담자 관리</h2><p class="hint">급여명세서의 항목(발달·일반 등)을 나누는 기준입니다. 바꾸면 바로 저장돼요. ${un?'<b style="color:#c0504d">미분류 '+un+'명</b>':'모두 분류되어 있어요'}</p>
- ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span>${esc(cl)} <button class="btn sm gray" data-rn="${esc(co)}|${esc(cl)}" title="이름 바꾸기" style="padding:1px 6px">✏️</button></span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
+ ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span><input type="checkbox" class="cbk" data-ck="${esc(co)}|${esc(cl)}"> ${esc(cl)} <button class="btn sm gray" data-rn="${esc(co)}|${esc(cl)}" title="이름 바꾸기" style="padding:1px 6px">✏️</button> <button class="btn sm gray" data-dl="${esc(co)}|${esc(cl)}" title="내담자 삭제" style="padding:1px 6px">🗑</button></span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
+ <div class="bulk" style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 0;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="hint"><input type="checkbox" id="ckAll"> 전체 선택</label><select id="bkTy" style="width:150px;font-size:14px"><option value="">일괄 변경할 유형</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn sm" data-act="bkty">선택 내담자 유형 변경</button><button class="btn danger sm" data-act="bkdel">선택 삭제</button></div>
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button></div>`);
 }
 
@@ -487,7 +501,7 @@ function entryForm(e){
  return `<h2>${isNew?'내담자 · 일정 등록':'상담 수정'}</h2>
  <div class="field"><label>상담사</label><div class="chips" id="fWho">${COUNSELORS.map(c=>`<button type="button" class="chip ${(e.counselor||defWho())===c.name?'on':''}" style="--cc:${c.color}" data-v="${c.name}"><i style="background:${c.color}"></i>${c.name}</button>`).join('')}</div></div>
  <div class="grid2"><div class="field"><label id="lCli">${(e.counselor||defWho())==='기타'?'일정 이름':'내담자 이름'}</label><input id="fClient" value="${esc(e.client||'')}" placeholder="예) 홍길동 (기타 일정은 예: 소방점검)"></div><div class="field"><label>시간</label><input type="time" id="fTime" value="${e.time||'15:00'}"></div></div>
- <div class="field" id="fTyW" style="${(e.counselor||defWho())==='기타'?'display:none':''}"><label>내담자 유형 <span class="hint">· 급여명세서 분류 기준</span></label><div class="chips" id="fTy">${tyChips(e.counselor||defWho(),CL.map[(e.counselor||defWho())+'|'+(e.client||'')]||'')}</div></div>
+ <div class="field" id="fTyW" style="${(e.counselor||defWho())==='기타'?'display:none':''}"><label>내담자 유형 <span class="hint">· 급여명세서 분류 기준</span></label><div class="chips" id="fTy">${tyChips(e.counselor||defWho(),isNew?(CL.map[(e.counselor||defWho())+'|'+(e.client||'')]||''):(tyOf(e)==='미분류'?'':tyOf(e)))}</div>${isNew?'':`<div class="hint" style="margin-top:6px">유형을 바꿀 때 적용 범위: <label style="margin-right:10px"><input type="radio" name="fScope" value="all" checked> 이 내담자의 모든 일정</label><label><input type="radio" name="fScope" value="one"> 이 일정만</label></div>`}</div>
  <div class="grid2"><div class="field"><label>${isNew?'첫 상담 날짜':'날짜'}</label><input type="date" id="fDate" value="${d}"></div><div class="field"><label>메모 (선택)</label><input id="fMemo" value="${esc(e.memo||'')}" placeholder="예) 초기, 보강, 발달"></div></div>
  ${isNew?`<label class="ck" style="background:#fdf1f4;border-radius:12px;margin:4px 0 8px"><input type="checkbox" id="fRep"><span class="nm"><b>매주 같은 요일·시간으로 한꺼번에 등록</b><small>정기 상담이면 체크하세요</small></span></label>
  <div id="repBox" style="display:none;border:1px dashed #f0b8c8;border-radius:12px;padding:12px;margin-bottom:10px">
@@ -495,7 +509,7 @@ function entryForm(e){
   <div class="field"><label>총 회기 수</label><div class="row">${[4,8,12,16,24].map(n=>`<button type="button" class="btn gray sm" data-act="cnt" data-v="${n}">${n}회</button>`).join('')}<input type="number" id="fCount" min="1" max="60" value="12" style="width:80px"> 회</div></div>
   <div class="hint" id="fPrev"></div></div>`:''}
  <div class="field"><label>상태 체크 (해당될 때만)</label><div class="chips" id="fSt">${STATUS.map(x=>`<button type="button" class="chip ${x===st?'on':''}" style="--cc:${BDC[x]}" data-v="${x}">${x}</button>`).join('')}</div></div>
- <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn gray" data-act="close">닫기</button>${isNew?'<button class="btn ghost" data-act="save" data-keep="1">저장 후 계속 입력</button>':''}<button class="btn" data-act="save">저장</button></div>`;
+ ${isNew?'':`<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn danger sm" data-act="fdel" data-id="${esc(e.id)}">🗑 이 일정만 삭제</button><button type="button" class="btn danger sm" data-act="fdelall" data-id="${esc(e.id)}">🗑 이 내담자 일정 전부 삭제</button></div>`}<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn gray" data-act="close">닫기</button>${isNew?'<button class="btn ghost" data-act="save" data-keep="1">저장 후 계속 입력</button>':''}<button class="btn" data-act="save">저장</button></div>`;
 }
 function repDates(){
  const start=$('#fDate').value,count=Math.max(1,Math.min(60,+$('#fCount').value||1));
@@ -519,7 +533,7 @@ function openDay(k){
 function bind(){}
 document.addEventListener('input',e=>{if(e.target.id!=='fClient')return;const who=document.querySelector('#fWho .chip.on')?.dataset.v,t=CL.map[who+'|'+e.target.value.trim()];if(t&&$('#fTy'))$('#fTy').innerHTML=tyChips(who,t)});
 document.addEventListener('click',async ev=>{
- const el=ev.target.closest('[data-act],[data-rn],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
+ const el=ev.target.closest('[data-act],[data-rn],[data-dl],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
  if(el.closest('#fTy')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fTy .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
  if(el.closest('#fDays')){el.classList.toggle('on');updPrev();return}
  if(el.closest('#fSt')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fSt .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
@@ -540,6 +554,11 @@ document.addEventListener('click',async ev=>{
  else if(a==='add'){openModal(entryForm({date:el.dataset.date}))}
  else if(a==='cty'){ctyOpen()}
  else if(a==='xlsx'){xlsxMonth()}
+ else if(el.dataset.dl){const [co,cl]=el.dataset.dl.split('|');if(await delClients([[co,cl]]))ctyOpen()}
+ else if(a==='bkdel'){const p=ckPairs();if(!p.length){toast('삭제할 내담자를 먼저 체크해 주세요');return}if(await delClients(p))ctyOpen()}
+ else if(a==='bkty'){const p=ckPairs(),ty=$('#bkTy').value;if(!p.length||!ty){toast('내담자를 체크하고 변경할 유형을 골라 주세요');return}if(!confirm('체크한 '+p.length+'명의 유형을 모두 \''+ty+'\'(으)로 바꿀까요?'))return;for(const [co,cl] of p)await clSave(co,cl,ty);toast(p.length+'명의 유형을 바꿨어요');ctyOpen();render()}
+ else if(a==='fdel'){if(!confirm('이 일정 1건만 삭제할까요?'))return;await guard(store.del(id));closeModal()}
+ else if(a==='fdelall'){const e=entries.find(x=>x.id===id);if(!e)return;const ids=entries.filter(x=>x.counselor===e.counselor&&x.client===e.client).map(x=>x.id);if(!confirm(e.counselor+' 선생님의 \''+e.client+'\' 일정 '+ids.length+'건을 전부 삭제하고, 내담자 정보도 지웁니다.\n되돌릴 수 없어요. 삭제할까요?'))return;for(const x of ids)await guard(store.del(x));await clSave(e.counselor,e.client,'');closeModal();toast(ids.length+'건을 삭제했어요')}
  else if(el.dataset.rn){const [co,old]=el.dataset.rn.split('|');const nn=(prompt(co+' 선생님의 내담자 "'+old+'" 이름을 바꿉니다.\n일정·유형·급여명세서에 모두 같이 반영돼요.\n새 이름:',old)||'').trim();if(!nn||nn===old)return;if(CL.map[co+'|'+nn]&&!confirm('이미 있는 이름이에요. 합쳐서 한 명으로 처리할까요?'))return;const ty=CL.map[co+'|'+old]||CL.map[co+'|'+nn]||'';const ids=entries.filter(x=>x.counselor===co&&x.client===old);for(const x of ids)await guard(store.upd(x.id,{client:nn}));if(ty){await clSave(co,nn,ty)}await clSave(co,old,'');toast(ids.length+'건의 일정 이름을 바꿨어요');ctyOpen();render()}
  else if(a==='edit'){const e=entries.find(x=>x.id===id);ui.edit=id;openModal(entryForm(e))}
  else if(a==='close'){closeModal()}
@@ -549,8 +568,17 @@ document.addEventListener('click',async ev=>{
   const who=document.querySelector('#fWho .chip.on')?.dataset.v,client=$('#fClient').value.trim(),date=$('#fDate').value,time=$('#fTime').value,memo=$('#fMemo').value.trim();
   if(!client||!date||!time){toast('이름·날짜·시간을 입력해 주세요');return}
   const stv=document.querySelector('#fSt .chip.on')?.dataset.v||'';
-  const cty=document.querySelector('#fTy .chip.on')?.dataset.v||'';if(cty)clSave(who,client,cty);
-  const typ=who==='기타'?'기타':(cty||CL.map[who+'|'+client]||'아동일반');
+  const cty=document.querySelector('#fTy .chip.on')?.dataset.v||'';
+  { const o=ui.edit?entries.find(x=>x.id===ui.edit):null,sc=document.querySelector('input[name=fScope]:checked')?.value||'all',ct=o?tyOf(o):'';
+   const onlyOne=o&&cty&&cty!==ct&&sc==='one'&&o.client===client&&o.counselor===who;
+   if(cty&&!onlyOne){await clSave(who,client,cty);if(o&&sc==='all'&&cty!==ct)for(const x of entries.filter(x=>x.counselor===who&&x.client===client&&tyOvr(x)))await guard(store.upd(x.id,{type:cty}))} }
+  const old0=ui.edit?entries.find(x=>x.id===ui.edit):null,scope=document.querySelector('input[name=fScope]:checked')?.value||'all';
+  const curTy=old0?tyOf(old0):'';
+  let typ=who==='기타'?'기타':(cty||CL.map[who+'|'+client]||'아동일반');
+  if(old0&&who!=='기타'&&cty&&old0.client===client&&old0.counselor===who){
+   if(cty===curTy&&tyOvr(old0))typ=old0.type;
+   else if(cty!==curTy&&scope==='one')typ=cty+'!';
+  }
   ui.who=who;
   if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,type:typ,date,time,client,memo,status:stv}));closeModal()}
   else{
@@ -570,6 +598,7 @@ document.addEventListener('click',async ev=>{
   });
 document.addEventListener('change',async e=>{
  if(e.target.dataset.cl!==undefined){const t=e.target,ok=await clSave(t.dataset.co,t.dataset.cl,t.value);if(ok){t.closest('.ctyr').classList.toggle('un',!t.value);toast('저장했어요')}else if(!ok)t.value=CL.map[t.dataset.co+'|'+t.dataset.cl]||'';return}
+ if(e.target.id==='ckAll'){document.querySelectorAll('.cbk').forEach(c=>c.checked=e.target.checked);return}
  if(e.target.id==='fRep'){$('#repBox').style.display=e.target.checked?'block':'none';updPrev();return}
  if(e.target.id==='fDate'||e.target.id==='fCount'){updPrev()}
  if(e.target.dataset.tog){e.target.checked?ui.sel.add(e.target.dataset.tog):ui.sel.delete(e.target.dataset.tog);vtRender();return}
