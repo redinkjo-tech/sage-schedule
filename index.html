@@ -195,7 +195,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}
 .alb h3{font-size:18px;margin:4px 0 12px}.alb ul{list-style:none;padding:0;margin:0 0 14px;text-align:left}.alb li{background:#fdf1f4;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
 .tyc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.tyl{font-size:11px;color:var(--mute);width:56px;flex:none}.tyc .chip{padding:4px 11px;font-size:13px}
 .slip .g td{background:#f3ede6;font-weight:700}.slip tr:not(.g):not(.tot):not(.s) td.l{padding-left:18px}.cfs{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;background:#fff}.cfs.y{background:#e3f3ea;border-color:#bfe3cf;color:#2f7d56}.cfs.n{background:#fdf1f4;border-color:#f0c6d0;color:#c0504d}
-.ctyg{margin:12px 0 4px;font-weight:700}.ctyr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.ctyr select{width:150px;font-size:14px}.ctyr.un select{border-color:#e8829a;background:#fdf1f4}
+.cdl{cursor:pointer;text-decoration:underline dotted;font-weight:600}.ctyg{margin:12px 0 4px;font-weight:700}.ctyr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.ctyr select{width:150px;font-size:14px}.ctyr.un select{border-color:#e8829a;background:#fdf1f4}
 @media(max-width:760px){.slip .hm{display:none}.slip{padding:16px 10px}.pbox{padding:16px 12px;border-radius:16px}.sinfo,.agrid{grid-template-columns:1fr}.stt{font-size:18px}.snet b{font-size:20px}}
 @media print{
  body.pa>*:not(#allp){display:none!important}body.pa #allp{display:block!important}body.pa{background:#fff}#allp .slip{page-break-after:always;box-shadow:none;border-radius:0}
@@ -478,14 +478,30 @@ async function delClients(pairs){
  return true;
 }
 const ckPairs=()=>[...document.querySelectorAll('.cbk:checked')].map(c=>c.dataset.ck.split('|'));
+
+function clDetail(co,cl){
+ const es=entries.filter(e=>e.counselor===co&&e.client===cl).sort((a,b)=>b.date.localeCompare(a.date)||b.time.localeCompare(a.time));
+ const ty=CL.map[co+'|'+cl]||'미분류',cat=(typeof catOf==='function'&&CL.map[co+'|'+cl])?catOf({n:ty,ty}):'';
+ const done=es.filter(e=>e.status!=='취소'&&e.status!=='결석').length;
+ let cur='';
+ const rows=es.map(e=>{const m=e.date.slice(0,7);let h='';if(m!==cur){cur=m;const c=es.filter(x=>x.date.slice(0,7)===m).length;h='<div class="ctyg" style="margin-top:10px">'+m.replace('-','년 ')+'월 · '+c+'건</div>'}
+  return h+'<div class="ctyr"><span>'+esc(e.date.slice(5))+' ('+DOW[new Date(e.date+'T00:00').getDay()]+') '+esc(e.time)+(e.status?' <small class="hint">'+esc(e.status)+'</small>':'')+(e.memo?' <small class="hint">· '+esc(e.memo)+'</small>':'')+(tyOvr(e)?' <small class="hint">· '+esc(tyOf(e))+'</small>':'')+'</span><button class="btn sm gray" data-act="edit" data-id="'+esc(e.id)+'">수정</button></div>'}).join('');
+ openModal('<h2>👤 '+esc(cl)+'</h2><div class="hint">상담사 '+esc(co)+' · 유형 <b>'+esc(ty)+'</b>'+(cat?' ('+esc(cat)+')':'')+' · 총 '+es.length+'건(진행 '+done+'건)</div>'+(rows||'<div class="empty">등록된 일정이 없어요.</div>')+
+  '<div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn gray" data-act="cty">← 내담자 관리</button><button class="btn gray" data-act="close">닫기</button></div>');
+}
+function clFilter(q){
+ q=q.trim();
+ document.querySelectorAll('.ctyr').forEach(r=>{const n=(r.querySelector('.cdl')||{}).textContent||'';r.style.display=!q||n.indexOf(q)>=0?'':'none'});
+ document.querySelectorAll('.ctyg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&n.classList.contains('ctyr')){if(n.style.display!=='none')any=true;n=n.nextElementSibling}g.style.display=any?'':'none'});
+}
 function ctyOpen(){
  const seen={},list=[];entries.forEach(e=>{if(e.counselor==='기타'||!e.client)return;const k=e.counselor+'|'+e.client;if(!seen[k]){seen[k]=1;list.push([e.counselor,e.client])}});
  const ord=n=>{const i=COUNSELORS.findIndex(c=>c.name===n);return i<0?99:i};
  list.sort((a,b)=>ord(a[0])-ord(b[0])||a[1].localeCompare(b[1],'ko'));
  const groups={};list.forEach(([co,cl])=>(groups[co]=groups[co]||[]).push(cl));
  const un=list.filter(([co,cl])=>!CL.map[co+'|'+cl]).length;
- openModal(`<h2>🏷 내담자 관리</h2><p class="hint">급여명세서의 항목(발달·일반 등)을 나누는 기준입니다. 바꾸면 바로 저장돼요. ${un?'<b style="color:#c0504d">미분류 '+un+'명</b>':'모두 분류되어 있어요'}</p>
- ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span><input type="checkbox" class="cbk" data-ck="${esc(co)}|${esc(cl)}"> ${esc(cl)} <button class="btn sm gray" data-rn="${esc(co)}|${esc(cl)}" title="이름 바꾸기" style="padding:1px 6px">✏️</button> <button class="btn sm gray" data-dl="${esc(co)}|${esc(cl)}" title="내담자 삭제" style="padding:1px 6px">🗑</button></span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
+ openModal(`<h2>🏷 내담자 관리</h2><input id="cq" type="search" placeholder="🔍 내담자 이름 검색" style="margin:6px 0"><p class="hint">급여명세서의 항목(발달·일반 등)을 나누는 기준입니다. 바꾸면 바로 저장돼요. ${un?'<b style="color:#c0504d">미분류 '+un+'명</b>':'모두 분류되어 있어요'}</p>
+ ${Object.keys(groups).map(co=>`<div class="ctyg" style="color:${CMAP[co]?.color||'#555'}">● ${esc(co)}</div>${groups[co].map(cl=>{const cur=CL.map[co+'|'+cl]||'';return `<div class="ctyr ${cur?'':'un'}"><span><input type="checkbox" class="cbk" data-ck="${esc(co)}|${esc(cl)}"> <a class="cdl" data-cd="${esc(co)}|${esc(cl)}" title="상담 일정 보기">${esc(cl)}</a> <button class="btn sm gray" data-rn="${esc(co)}|${esc(cl)}" title="이름 바꾸기" style="padding:1px 6px">✏️</button> <button class="btn sm gray" data-dl="${esc(co)}|${esc(cl)}" title="내담자 삭제" style="padding:1px 6px">🗑</button></span><select data-co="${esc(co)}" data-cl="${esc(cl)}"><option value="">미분류</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}).join('')}`).join('')}
  <div class="bulk" style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 0;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="hint"><input type="checkbox" id="ckAll"> 전체 선택</label><select id="bkTy" style="width:150px;font-size:14px"><option value="">일괄 변경할 유형</option>${CL.cats.map(c=>`<optgroup label="${esc(c.cat)}">${c.types.map(t=>`<option>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn sm" data-act="bkty">선택 내담자 유형 변경</button><button class="btn danger sm" data-act="bkdel">선택 삭제</button></div>
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button></div>`);
 }
@@ -509,7 +525,7 @@ function entryForm(e){
   <div class="field"><label>총 회기 수</label><div class="row">${[4,8,12,16,24].map(n=>`<button type="button" class="btn gray sm" data-act="cnt" data-v="${n}">${n}회</button>`).join('')}<input type="number" id="fCount" min="1" max="60" value="12" style="width:80px"> 회</div></div>
   <div class="hint" id="fPrev"></div></div>`:''}
  <div class="field"><label>상태 체크 (해당될 때만)</label><div class="chips" id="fSt">${STATUS.map(x=>`<button type="button" class="chip ${x===st?'on':''}" style="--cc:${BDC[x]}" data-v="${x}">${x}</button>`).join('')}</div></div>
- ${isNew?'':`<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn danger sm" data-act="fdel" data-id="${esc(e.id)}">🗑 이 일정만 삭제</button><button type="button" class="btn danger sm" data-act="fdelall" data-id="${esc(e.id)}">🗑 이 내담자 일정 전부 삭제</button></div>`}<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn gray" data-act="close">닫기</button>${isNew?'<button class="btn ghost" data-act="save" data-keep="1">저장 후 계속 입력</button>':''}<button class="btn" data-act="save">저장</button></div>`;
+ ${isNew?'':`<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn danger sm" data-act="fdel" data-id="${esc(e.id)}">🗑 이 일정만 삭제</button></div>`}<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn gray" data-act="close">닫기</button>${isNew?'<button class="btn ghost" data-act="save" data-keep="1">저장 후 계속 입력</button>':''}<button class="btn" data-act="save">저장</button></div>`;
 }
 function repDates(){
  const start=$('#fDate').value,count=Math.max(1,Math.min(60,+$('#fCount').value||1));
@@ -531,9 +547,9 @@ function openDay(k){
 }
 /* ===== 이벤트 ===== */
 function bind(){}
-document.addEventListener('input',e=>{if(e.target.id!=='fClient')return;const who=document.querySelector('#fWho .chip.on')?.dataset.v,t=CL.map[who+'|'+e.target.value.trim()];if(t&&$('#fTy'))$('#fTy').innerHTML=tyChips(who,t)});
+document.addEventListener('input',e=>{if(e.target.id==='cq'){clFilter(e.target.value);return}if(e.target.id!=='fClient')return;const who=document.querySelector('#fWho .chip.on')?.dataset.v,t=CL.map[who+'|'+e.target.value.trim()];if(t&&$('#fTy'))$('#fTy').innerHTML=tyChips(who,t)});
 document.addEventListener('click',async ev=>{
- const el=ev.target.closest('[data-act],[data-rn],[data-dl],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
+ const el=ev.target.closest('[data-act],[data-rn],[data-dl],[data-cd],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
  if(el.closest('#fTy')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fTy .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
  if(el.closest('#fDays')){el.classList.toggle('on');updPrev();return}
  if(el.closest('#fSt')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fSt .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
@@ -554,11 +570,11 @@ document.addEventListener('click',async ev=>{
  else if(a==='add'){openModal(entryForm({date:el.dataset.date}))}
  else if(a==='cty'){ctyOpen()}
  else if(a==='xlsx'){xlsxMonth()}
+ else if(el.dataset.cd){const [co,cl]=el.dataset.cd.split('|');clDetail(co,cl)}
  else if(el.dataset.dl){const [co,cl]=el.dataset.dl.split('|');if(await delClients([[co,cl]]))ctyOpen()}
  else if(a==='bkdel'){const p=ckPairs();if(!p.length){toast('삭제할 내담자를 먼저 체크해 주세요');return}if(await delClients(p))ctyOpen()}
  else if(a==='bkty'){const p=ckPairs(),ty=$('#bkTy').value;if(!p.length||!ty){toast('내담자를 체크하고 변경할 유형을 골라 주세요');return}if(!confirm('체크한 '+p.length+'명의 유형을 모두 \''+ty+'\'(으)로 바꿀까요?'))return;for(const [co,cl] of p)await clSave(co,cl,ty);toast(p.length+'명의 유형을 바꿨어요');ctyOpen();render()}
  else if(a==='fdel'){if(!confirm('이 일정 1건만 삭제할까요?'))return;await guard(store.del(id));closeModal()}
- else if(a==='fdelall'){const e=entries.find(x=>x.id===id);if(!e)return;const ids=entries.filter(x=>x.counselor===e.counselor&&x.client===e.client).map(x=>x.id);if(!confirm(e.counselor+' 선생님의 \''+e.client+'\' 일정 '+ids.length+'건을 전부 삭제하고, 내담자 정보도 지웁니다.\n되돌릴 수 없어요. 삭제할까요?'))return;for(const x of ids)await guard(store.del(x));await clSave(e.counselor,e.client,'');closeModal();toast(ids.length+'건을 삭제했어요')}
  else if(el.dataset.rn){const [co,old]=el.dataset.rn.split('|');const nn=(prompt(co+' 선생님의 내담자 "'+old+'" 이름을 바꿉니다.\n일정·유형·급여명세서에 모두 같이 반영돼요.\n새 이름:',old)||'').trim();if(!nn||nn===old)return;if(CL.map[co+'|'+nn]&&!confirm('이미 있는 이름이에요. 합쳐서 한 명으로 처리할까요?'))return;const ty=CL.map[co+'|'+old]||CL.map[co+'|'+nn]||'';const ids=entries.filter(x=>x.counselor===co&&x.client===old);for(const x of ids)await guard(store.upd(x.id,{client:nn}));if(ty){await clSave(co,nn,ty)}await clSave(co,old,'');toast(ids.length+'건의 일정 이름을 바꿨어요');ctyOpen();render()}
  else if(a==='edit'){const e=entries.find(x=>x.id===id);ui.edit=id;openModal(entryForm(e))}
  else if(a==='close'){closeModal()}
