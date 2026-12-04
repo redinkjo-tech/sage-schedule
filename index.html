@@ -365,7 +365,7 @@ function timeGrid(){
  const cols=days.map(d=>{
   const k=dkey(d),day=layoutDay(es.filter(e=>e.date===k).sort((a,b)=>a.time.localeCompare(b.time)));
   const evs=day.map(it=>{const e=it.e,c=CMAP[e.counselor]?.color||'#999',w=100/it.n;
-   return `<div class="gev st-${flag(e)}" data-act="edit" data-id="${esc(e.id)}" style="top:${(it.s-hs*60)/60*HH}px;height:${DUR/60*HH-2}px;left:calc(${it.lane*w}% + 2px);width:calc(${w}% - 4px);background:${c}26;border-left:4px solid ${c}" title="${esc(e.time)} ${esc(e.client)} (${esc(e.counselor)}) ${esc(e.type)}${flag(e)?' · '+flag(e):''}">
+   return `<div class="gev st-${flag(e)}" data-act="edit" data-id="${esc(e.id)}" style="top:${(it.s-hs*60)/60*HH}px;height:${DUR/60*HH-2}px;left:calc(${it.lane*w}% + 2px);width:calc(${w}% - 4px);background:${c}26;border-left:4px solid ${c}" title="${esc(e.time)} ${esc(e.client)} (${esc(e.counselor)}) ${esc(tyOf(e))}${flag(e)?' · '+flag(e):''}">
    <span class="gt">${esc(e.client)}</span><span class="gs" style="color:${c}">${esc(e.time)} ${esc(e.counselor)}${badge(e)}${e.memo?' · '+esc(e.memo):''}</span></div>`}).join('');
   return `<div class="gcol ${k===tk?'today':''}" data-act="slot" data-date="${k}" data-hs="${hs}" style="height:${H}px;background-size:100% ${HH}px">${evs}</div>`}).join('');
  const n=es.length;
@@ -411,6 +411,7 @@ function listView(){
 let CL={map:{},cats:[],all:[]};
 async function clLoad(){try{const r=await payApi({op:'cl_list'});if(r.ok){CL.map={};r.clients.forEach(c=>CL.map[c.counselor+'|'+c.client]=c.type);CL.cats=r.cats||[];CL.all=r.all||[]}}catch(e){}}
 const tyList=()=>CL.all;
+const tyOf=e=>e.counselor==='기타'?'기타':(CL.map[e.counselor+'|'+e.client]||'미분류');
 const tyChips=(who,cur)=>CL.cats.map(c=>`<div class="tyc"><span class="tyl">${esc(c.cat)}</span>${c.types.map(t=>`<button type="button" class="chip ${t===cur?'on':''}" style="--cc:#6f9bc0" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`).join('')||'<span class="hint">유형 목록을 불러오는 중…</span>';
 async function clSave(who,client,ty){
  if(!who||!client||who==='기타'||CL.map[who+'|'+client]===ty||(!ty&&!CL.map[who+'|'+client]))return;
@@ -463,7 +464,7 @@ function updPrev(){
 function openDay(k){
  ui.day=k;const d=new Date(k+'T00:00'),es=entries.filter(e=>e.date===k).sort((a,b)=>a.time.localeCompare(b.time));
  openModal(`<h2>${+k.slice(5,7)}월 ${+k.slice(8)}일 (${DOW[d.getDay()]}) 상담 ${es.length}건</h2>
- ${es.length?`<table>${es.map(e=>`<tr><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b><div class="hint">${esc(e.type)}${e.memo?' · '+esc(e.memo):''}</div></td><td><span style="color:${CMAP[e.counselor]?.color};font-weight:700">${esc(e.counselor)}</span>${badge(e)}</td><td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button></td></tr>`).join('')}</table>`:'<div class="empty">등록된 상담이 없습니다.</div>'}
+ ${es.length?`<table>${es.map(e=>`<tr><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b><div class="hint">${esc(tyOf(e))}${e.memo?' · '+esc(e.memo):''}</div></td><td><span style="color:${CMAP[e.counselor]?.color};font-weight:700">${esc(e.counselor)}</span>${badge(e)}</td><td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button></td></tr>`).join('')}</table>`:'<div class="empty">등록된 상담이 없습니다.</div>'}
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button><button class="btn" data-act="add" data-date="${k}">＋ 이 날 상담 등록</button></div>`);
 }
 /* ===== 이벤트 ===== */
