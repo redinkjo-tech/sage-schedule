@@ -489,6 +489,17 @@ function clDetail(co,cl){
  openModal('<h2>👤 '+esc(cl)+'</h2><div class="hint">상담사 '+esc(co)+' · 유형 <b>'+esc(ty)+'</b>'+(cat?' ('+esc(cat)+')':'')+' · 총 '+es.length+'건(진행 '+done+'건)</div>'+(rows||'<div class="empty">등록된 일정이 없어요.</div>')+
   '<div class="row" style="justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn gray" data-act="cty">← 내담자 관리</button><span><button class="btn" data-act="cladd" data-co="'+esc(co)+'" data-cl="'+esc(cl)+'">＋ 일정 추가</button> <button class="btn gray" data-act="close">닫기</button></span></div>');
 }
+function clSearch(){
+ openModal('<h2>🔍 내담자 검색</h2><input id="cs" type="search" placeholder="내담자 이름을 입력하세요" autocomplete="off" style="margin:6px 0"><div id="csr"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button></div>');
+ setTimeout(()=>{const q=$('#cs');if(q)q.focus()},50);
+}
+function clSearchRes(q){
+ q=q.trim();const box=$('#csr');if(!box)return;
+ if(!q){box.innerHTML='';return}
+ const seen={},list=[];entries.forEach(e=>{if(e.counselor==='기타'||!e.client||e.client.indexOf(q)<0)return;const k=e.counselor+'|'+e.client;if(!seen[k]){seen[k]={co:e.counselor,cl:e.client,n:0};list.push(seen[k])}seen[k].n++});
+ list.sort((a,b)=>a.cl.localeCompare(b.cl,'ko'));
+ box.innerHTML=list.length?list.map(o=>'<div class="ctyr"><span><a class="cdl" data-cd="'+esc(o.co)+'|'+esc(o.cl)+'">'+esc(o.cl)+'</a> <small class="hint">'+esc(o.co)+' · '+esc(CL.map[o.co+'|'+o.cl]||'미분류')+' · '+o.n+'건</small></span></div>').join(''):'<div class="empty">검색 결과가 없어요.</div>';
+}
 function clFilter(q){
  q=q.trim();
  document.querySelectorAll('.ctyr').forEach(r=>{const n=(r.querySelector('.cdl')||{}).textContent||'';r.style.display=!q||n.indexOf(q)>=0?'':'none'});
@@ -547,7 +558,7 @@ function openDay(k){
 }
 /* ===== 이벤트 ===== */
 function bind(){}
-document.addEventListener('input',e=>{if(e.target.id==='cq'){clFilter(e.target.value);return}if(e.target.id!=='fClient')return;const who=document.querySelector('#fWho .chip.on')?.dataset.v,t=CL.map[who+'|'+e.target.value.trim()];if(t&&$('#fTy'))$('#fTy').innerHTML=tyChips(who,t)});
+document.addEventListener('input',e=>{if(e.target.id==='cq'){clFilter(e.target.value);return}if(e.target.id==='cs'){clSearchRes(e.target.value);return}if(e.target.id!=='fClient')return;const who=document.querySelector('#fWho .chip.on')?.dataset.v,t=CL.map[who+'|'+e.target.value.trim()];if(t&&$('#fTy'))$('#fTy').innerHTML=tyChips(who,t)});
 document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-act],[data-rn],[data-dl],[data-cd],#fWho .chip,#fDays .chip,#fSt .chip,#fTy .chip');if(!el)return;
  if(el.closest('#fTy')&&!el.dataset.act){const on=el.classList.contains('on');document.querySelectorAll('#fTy .chip').forEach(c=>c.classList.remove('on'));if(!on)el.classList.add('on');return}
@@ -568,7 +579,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='who'){ui.who=v;try{localStorage.setItem('sage_who',v)}catch(e){}render()}
  else if(a==='day'){openDay(v)}
  else if(a==='cladd'){openModal(entryForm({counselor:el.dataset.co,client:el.dataset.cl,date:dkey(today)}))}
- else if(a==='csearch'){ctyOpen();setTimeout(()=>{const q=$('#cq');if(q)q.focus()},50)}
+ else if(a==='csearch'){clSearch()}
  else if(a==='add'){openModal(entryForm({date:el.dataset.date}))}
  else if(a==='cty'){ctyOpen()}
  else if(a==='xlsx'){xlsxMonth()}
