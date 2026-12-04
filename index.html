@@ -428,7 +428,7 @@ function monthCal(){
  let cells=DOW.map(d=>`<div class="h">${d}</div>`).join('');
  for(let i=0;i<first;i++)cells+='<div class="day out"></div>';
  for(let d=1;d<=last;d++){
-  const k=ds(y,m,d),es=by[k]||[],isT=k===dkey(today),max=window.innerWidth<760?3:6;
+  const k=ds(y,m,d),es=by[k]||[],isT=k===dkey(today),max=es.length;
   cells+=`<div class="day ${isT?'today':''}" data-act="day" data-v="${k}"><div class="n"><span>${d}</span>${es.length?`<span class="cnt">${es.length}건</span>`:''}</div>`+
    es.slice(0,max).map(e=>{const c=CMAP[e.counselor]?.color||'#999';return `<div class="ev st-${flag(e)}" style="--cc:${c};background:${c}1a">${esc(e.time)} ${esc(e.client)} <span style="color:${c}">${esc(e.counselor)}</span>${badge(e)}</div>`}).join('')+
    (es.length>max?`<div class="more">+${es.length-max}건 더보기</div>`:'')+'</div>';
