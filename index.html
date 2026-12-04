@@ -530,7 +530,7 @@ function entryForm(e){
  return `<h2>${isNew?'내담자 · 일정 등록':'상담 수정'}</h2>
  <div class="field"><label>상담사</label><div class="chips" id="fWho">${COUNSELORS.map(c=>`<button type="button" class="chip ${(e.counselor||defWho())===c.name?'on':''}" style="--cc:${c.color}" data-v="${c.name}"><i style="background:${c.color}"></i>${c.name}</button>`).join('')}</div></div>
  <div class="grid2"><div class="field"><label id="lCli">${(e.counselor||defWho())==='기타'?'일정 이름':'내담자 이름'}</label><input id="fClient" value="${esc(e.client||'')}" placeholder="예) 홍길동 (기타 일정은 예: 소방점검)"></div><div class="field"><label>시간</label><input type="time" id="fTime" value="${e.time||'15:00'}"></div></div>
- <div class="field" id="fTyW" style="${(e.counselor||defWho())==='기타'?'display:none':''}"><label>내담자 유형 <span class="hint">· 급여명세서 분류 기준</span></label><div class="chips" id="fTy">${tyChips(e.counselor||defWho(),isNew?(CL.map[(e.counselor||defWho())+'|'+(e.client||'')]||''):(tyOf(e)==='미분류'?'':tyOf(e)))}</div>${isNew?'':`<div class="hint" style="margin-top:6px">유형을 바꿀 때 적용 범위: <label style="margin-right:10px"><input type="radio" name="fScope" value="all" checked> 이 내담자의 모든 일정</label><label><input type="radio" name="fScope" value="one"> 이 일정만</label></div>`}</div>
+ <div class="field" id="fTyW" style="${(e.counselor||defWho())==='기타'?'display:none':''}"><label>내담자 유형 <span class="hint">· 급여명세서 분류 기준</span></label><div class="chips" id="fTy">${tyChips(e.counselor||defWho(),isNew?(CL.map[(e.counselor||defWho())+'|'+(e.client||'')]||''):(tyOf(e)==='미분류'?'':tyOf(e)))}</div>${isNew?'':`<div class="hint" style="margin-top:6px">유형을 바꾸면 어디까지 적용할까요?<br><label style="display:block;margin-top:4px"><input type="radio" name="fScope" value="one"> <b>이 일정만</b> <span class="hint">(이 날짜 한 건만 바뀜)</span></label><label style="display:block"><input type="radio" name="fScope" value="from"> <b>이 날짜부터 앞으로 모두</b> <span class="hint">(이전 일정은 그대로)</span></label><label style="display:block"><input type="radio" name="fScope" value="all" checked> <b>이 내담자 전체 일정</b> <span class="hint">(과거·미래 모두)</span></label></div>`}</div>
  <div class="grid2"><div class="field"><label>${isNew?'첫 상담 날짜':'날짜'}</label><input type="date" id="fDate" value="${d}"></div><div class="field"><label>메모 (선택)</label><input id="fMemo" value="${esc(e.memo||'')}" placeholder="예) 초기, 보강, 발달"></div></div>
  ${isNew?`<label class="ck" style="background:#fdf1f4;border-radius:12px;margin:4px 0 8px"><input type="checkbox" id="fRep"><span class="nm"><b>매주 같은 요일·시간으로 한꺼번에 등록</b><small>정기 상담이면 체크하세요</small></span></label>
  <div id="repBox" style="display:none;border:1px dashed #f0b8c8;border-radius:12px;padding:12px;margin-bottom:10px">
@@ -600,15 +600,30 @@ document.addEventListener('click',async ev=>{
   if(!client||!date||!time){toast('이름·날짜·시간을 입력해 주세요');return}
   const stv=document.querySelector('#fSt .chip.on')?.dataset.v||'';
   const cty=document.querySelector('#fTy .chip.on')?.dataset.v||'';
-  { const o=ui.edit?entries.find(x=>x.id===ui.edit):null,sc=document.querySelector('input[name=fScope]:checked')?.value||'all',ct=o?tyOf(o):'';
-   const onlyOne=o&&cty&&cty!==ct&&sc==='one'&&o.client===client&&o.counselor===who;
-   if(cty&&!onlyOne){await clSave(who,client,cty);if(o&&sc==='all'&&cty!==ct)for(const x of entries.filter(x=>x.counselor===who&&x.client===client&&tyOvr(x)))await guard(store.upd(x.id,{type:cty}))} }
-  const old0=ui.edit?entries.find(x=>x.id===ui.edit):null,scope=document.querySelector('input[name=fScope]:checked')?.value||'all';
-  const curTy=old0?tyOf(old0):'';
+  const o=ui.edit?entries.find(x=>x.id===ui.edit):null;
+  let sc=document.querySelector('input[name=fScope]:checked')?.value||'all';
+  const ct=o?tyOf(o):'',same=!!(o&&o.client===client&&o.counselor===who),changed=!!(cty&&same&&who!=='기타'&&cty!==ct);
+  if(ct==='미분류')sc='all';
+  const mine=entries.filter(x=>x.counselor===who&&x.client===client&&(!o||x.id!==o.id));
   let typ=who==='기타'?'기타':(cty||CL.map[who+'|'+client]||'아동일반');
-  if(old0&&who!=='기타'&&cty&&old0.client===client&&old0.counselor===who){
-   if(cty===curTy&&tyOvr(old0))typ=old0.type;
-   else if(cty!==curTy&&scope==='one')typ=cty+'!';
+  if(changed&&sc==='one'){typ=cty+'!'}
+  else if(changed&&sc==='from'){
+   await clSave(who,client,cty);
+   for(const x of mine){
+    const before=x.date<date||(x.date===date&&x.time<time);
+    if(before){const eff=tyOf(x);if(!tyOvr(x)&&eff!=='미분류'&&eff!==cty)await guard(store.upd(x.id,{type:eff+'!'}))}
+    else if(tyOvr(x))await guard(store.upd(x.id,{type:cty}));
+   }
+   typ=cty;
+  }
+  else if(changed){
+   await clSave(who,client,cty);
+   for(const x of mine.filter(tyOvr))await guard(store.upd(x.id,{type:cty}));
+   typ=cty;
+  }
+  else{
+   if(cty&&who!=='기타')await clSave(who,client,cty);
+   if(o&&tyOvr(o)&&cty===ct)typ=o.type;
   }
   ui.who=who;
   if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,type:typ,date,time,client,memo,status:stv}));closeModal()}

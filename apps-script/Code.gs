@@ -209,7 +209,7 @@ function copyMonth_(from) {
     const q = e.date.split('-').map(Number), wd = new Date(q[0], q[1] - 1, q[2]).getDay();
     const day = 1 + ((wd - first + 7) % 7) + Math.floor((q[2] - 1) / 7) * 7;
     if (day > last) return;
-    const ne = { id: 'e' + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5), date: to + '-' + ('0' + day).slice(-2), time: e.time, client: e.client, counselor: e.counselor, type: e.type, status: '', memo: /^\d+$/.test(e.memo || '') ? '' : (e.memo || '') };
+    const ne = { id: 'e' + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5), date: to + '-' + ('0' + day).slice(-2), time: e.time, client: e.client, counselor: e.counselor, type: (e.type || '').replace(/!$/, ''), status: '', memo: /^\d+$/.test(e.memo || '') ? '' : (e.memo || '') };
     if (have[key(ne)]) return;
     have[key(ne)] = 1;
     rows.push(COLS.map(c => String(ne[c] == null ? '' : ne[c])));
