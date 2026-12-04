@@ -350,7 +350,7 @@ function vAll(){
  const seg=[['day','☀️ 일간'],['week','🗓️ 주간'],['month','📅 월간'],['list','📋 목록']].map(([k,l])=>`<button class="${ui.view===k?'on':''}" data-act="view" data-v="${k}">${l}</button>`).join('');
  return `<div class="top"><div class="ttl">🌿 <b>SAGE</b> 세이지 일정표</div><div class="mnav" style="margin:0"><button data-act="dprev">‹</button><div class="t" style="min-width:0;text-align:left">${rangeLabel()}</div><button data-act="dnext">›</button></div>
  <div class="seg">${seg}</div><button class="btn sm" style="background:#fff;color:var(--ink);border:1px solid var(--line)" data-act="dtoday">오늘</button>
- <div style="flex:1"></div><button class="btn sm gray" data-act="cty">🏷 내담자 관리</button><button class="btn sm gray" data-pa="open">💰 급여명세서</button><button class="btn sm gray" data-pa="logout" title="로그아웃">🔒</button><button class="btn newbtn" data-act="add">＋ 내담자·일정 등록</button></div>
+ <div style="flex:1"></div><button class="btn sm gray" data-act="cty">🏷 내담자 관리</button><button class="btn sm gray" data-act="csearch">🔍 내담자 검색</button><button class="btn sm gray" data-pa="open">💰 급여명세서</button><button class="btn sm gray" data-pa="logout" title="로그아웃">🔒</button><button class="btn newbtn" data-act="add">＋ 내담자·일정 등록</button></div>
  ${ui.view==='month'?monthCal()+'<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sm gray" data-act="xlsx">📥 이 달 일정 엑셀 다운로드</button></div>':ui.view==='list'?listView():timeGrid()}
  <div class="hint" style="margin-top:10px">빈 시간을 누르면 그 시각으로 바로 등록 · 일정을 누르면 수정할 수 있어요 · 상담사 목록에서 보고 싶은 상담사만 체크하세요.</div>`;
 }
@@ -487,7 +487,7 @@ function clDetail(co,cl){
  const rows=es.map(e=>{const m=e.date.slice(0,7);let h='';if(m!==cur){cur=m;const c=es.filter(x=>x.date.slice(0,7)===m).length;h='<div class="ctyg" style="margin-top:10px">'+m.replace('-','년 ')+'월 · '+c+'건</div>'}
   return h+'<div class="ctyr"><span>'+esc(e.date.slice(5))+' ('+DOW[new Date(e.date+'T00:00').getDay()]+') '+esc(e.time)+(e.status?' <small class="hint">'+esc(e.status)+'</small>':'')+(e.memo?' <small class="hint">· '+esc(e.memo)+'</small>':'')+(tyOvr(e)?' <small class="hint">· '+esc(tyOf(e))+'</small>':'')+'</span><button class="btn sm gray" data-act="edit" data-id="'+esc(e.id)+'">수정</button></div>'}).join('');
  openModal('<h2>👤 '+esc(cl)+'</h2><div class="hint">상담사 '+esc(co)+' · 유형 <b>'+esc(ty)+'</b>'+(cat?' ('+esc(cat)+')':'')+' · 총 '+es.length+'건(진행 '+done+'건)</div>'+(rows||'<div class="empty">등록된 일정이 없어요.</div>')+
-  '<div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn gray" data-act="cty">← 내담자 관리</button><button class="btn gray" data-act="close">닫기</button></div>');
+  '<div class="row" style="justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn gray" data-act="cty">← 내담자 관리</button><span><button class="btn" data-act="cladd" data-co="'+esc(co)+'" data-cl="'+esc(cl)+'">＋ 일정 추가</button> <button class="btn gray" data-act="close">닫기</button></span></div>');
 }
 function clFilter(q){
  q=q.trim();
@@ -567,6 +567,8 @@ document.addEventListener('click',async ev=>{
  else if(a==='slot'){if(ev.target.closest('.gev'))return;const r=el.getBoundingClientRect(),hs=+el.dataset.hs,mn=Math.floor((ev.clientY-r.top)/HH*2)*30+hs*60;openModal(entryForm({date:el.dataset.date,time:pad(Math.floor(mn/60))+':'+pad(mn%60)}))}
  else if(a==='who'){ui.who=v;try{localStorage.setItem('sage_who',v)}catch(e){}render()}
  else if(a==='day'){openDay(v)}
+ else if(a==='cladd'){openModal(entryForm({counselor:el.dataset.co,client:el.dataset.cl,date:dkey(today)}))}
+ else if(a==='csearch'){ctyOpen();setTimeout(()=>{const q=$('#cq');if(q)q.focus()},50)}
  else if(a==='add'){openModal(entryForm({date:el.dataset.date}))}
  else if(a==='cty'){ctyOpen()}
  else if(a==='xlsx'){xlsxMonth()}
