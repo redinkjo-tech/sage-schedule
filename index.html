@@ -491,9 +491,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='day'){openDay(v)}
  else if(a==='add'){openModal(entryForm({date:el.dataset.date}))}
  else if(a==='cty'){ctyOpen()}
- else if(el.dataset.rn){const [co,old]=el.dataset.rn.split('|');const nn=(prompt(co+' 선생님의 내담자 ''+old+'' 이름을 바꿉니다.
-일정·유형·급여명세서에 모두 같이 반영돼요.
-새 이름:',old)||'').trim();if(!nn||nn===old)return;if(CL.map[co+'|'+nn]&&!confirm('이미 있는 이름이에요. 합쳐서 한 명으로 처리할까요?'))return;const ty=CL.map[co+'|'+old]||CL.map[co+'|'+nn]||'';const ids=entries.filter(x=>x.counselor===co&&x.client===old);for(const x of ids)await guard(store.upd(x.id,{client:nn}));if(ty){await clSave(co,nn,ty)}await clSave(co,old,'');toast(ids.length+'건의 일정 이름을 바꿨어요');ctyOpen();render()}
+ else if(el.dataset.rn){const [co,old]=el.dataset.rn.split('|');const nn=(prompt(co+' 선생님의 내담자 "'+old+'" 이름을 바꿉니다.\n일정·유형·급여명세서에 모두 같이 반영돼요.\n새 이름:',old)||'').trim();if(!nn||nn===old)return;if(CL.map[co+'|'+nn]&&!confirm('이미 있는 이름이에요. 합쳐서 한 명으로 처리할까요?'))return;const ty=CL.map[co+'|'+old]||CL.map[co+'|'+nn]||'';const ids=entries.filter(x=>x.counselor===co&&x.client===old);for(const x of ids)await guard(store.upd(x.id,{client:nn}));if(ty){await clSave(co,nn,ty)}await clSave(co,old,'');toast(ids.length+'건의 일정 이름을 바꿨어요');ctyOpen();render()}
  else if(a==='edit'){const e=entries.find(x=>x.id===id);ui.edit=id;openModal(entryForm(e))}
  else if(a==='close'){closeModal()}
   else if(a==='del'){const e=entries.find(x=>x.id===id);if(el.dataset.sure){await guard(store.del(id))}else{el.dataset.sure='1';el.textContent='정말 삭제?';setTimeout(()=>{if(el.isConnected){delete el.dataset.sure;el.textContent='삭제'}},3000)}}
