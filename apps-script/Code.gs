@@ -215,11 +215,29 @@ function copyMonth_(from) {
   if (rows.length) { const sh = sh_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, COLS.length).setNumberFormat('@').setValues(rows); }
   return rows.length;
 }
+/* 매월 5일 이후 첫 접속: 전달 자동 명세서를 일정표 기준으로 일괄 다시 계산 (확인 여부와 상관없이, 4일까지 수정한 일정이 모두 반영됨) */
+function finalize_(ym) {
+  genSlips_(ym);   // 4일 사이에 새로 생긴 상담이 있어 아직 명세서가 없는 사람도 만든다
+  const sh = paySh_(), n = sh.getLastRow(), done = [], chg = [];
+  if (n < 2) return { done, chg };
+  sh.getRange(2, 1, n - 1, 3).getDisplayValues().forEach((r, i) => {
+    if (r[1] !== ym || r[1] === 'card') return;
+    let rec; try { rec = JSON.parse(r[2]); } catch (e) { return; }
+    if (!rec.auto) return;
+    const changed = recount_(rec);
+    rec.fin = new Date().toISOString(); if (changed) rec.chg = 1;
+    sh.getRange(i + 2, 3, 1, 2).setNumberFormat('@').setValues([[JSON.stringify(rec), new Date().toISOString()]]);
+    done.push(r[0]); if (changed) chg.push(r[0]);
+  });
+  return { done, chg };
+}
 function monthly_() {
   const props = PropertiesService.getScriptProperties(), cur = ymNow_();
   const r = { month: cur };
   if (props.getProperty('lastRun') !== cur) { r.slips = genSlips_(addMonth_(cur, -1)); props.setProperty('lastRun', cur); }
-  const day = Number(Utilities.formatDate(new Date(), TZ, 'd')), lc = props.getProperty('lastCopy') || '2026-12';
+  const day = Number(Utilities.formatDate(new Date(), TZ, 'd'));
+  if (day >= 5 && props.getProperty('lastFinal') !== cur) { r.final = finalize_(addMonth_(cur, -1)); props.setProperty('lastFinal', cur); }
+  const lc = props.getProperty('lastCopy') || '2026-12';
   if (day >= 25 && lc !== cur) { r.copied = copyMonth_(cur); props.setProperty('lastCopy', cur); }
   return r;
 }

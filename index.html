@@ -194,6 +194,7 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}
 .alb{background:#fff;border-radius:22px;padding:24px;max-width:460px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center}
 .alb h3{font-size:18px;margin:4px 0 12px}.alb ul{list-style:none;padding:0;margin:0 0 14px;text-align:left}.alb li{background:#fdf1f4;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
 .tyc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.tyl{font-size:11px;color:var(--mute);width:56px;flex:none}.tyc .chip{padding:4px 11px;font-size:13px}
+.slip .g td{background:#f3ede6;font-weight:700}.slip tr:not(.g):not(.tot):not(.s) td.l{padding-left:18px}.cfs{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;background:#fff}.cfs.y{background:#e3f3ea;border-color:#bfe3cf;color:#2f7d56}.cfs.n{background:#fdf1f4;border-color:#f0c6d0;color:#c0504d}
 .ctyg{margin:12px 0 4px;font-weight:700}.ctyr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.ctyr select{width:150px;font-size:14px}.ctyr.un select{border-color:#e8829a;background:#fdf1f4}
 @media(max-width:760px){.slip .hm{display:none}.slip{padding:16px 10px}.pbox{padding:16px 12px;border-radius:16px}.sinfo,.agrid{grid-template-columns:1fr}.stt{font-size:18px}.snet b{font-size:20px}}
 @media print{
@@ -564,18 +565,33 @@ function calc(rec){
  const gross=T+N,net=Math.round(T*0.967)+N,ded=gross-net,tax=Math.round(T*0.03);
  return{tx,nt,T,N,gross,net,ded,tax,loc:ded-tax,cnt:rows.reduce((s,r)=>s+(+r.c),0)};
 }
+const CAT_ORDER=['일반','바우처','정신건강','언어','검사','기타'];
+const CAT_OF={아동일반:'일반',성인일반:'일반',발달재활:'바우처',아청심:'바우처',교육청:'바우처',방과후:'바우처',성인심리:'바우처',정신건강1급:'정신건강',정신건강2급:'정신건강',언어일반:'언어',언어발달재활:'언어',언어아청심:'언어',언어영유아:'언어',언어검사:'언어',종검:'검사',지능:'검사',굿네이버스종검:'검사'};
+function catOf(i){
+ const ty=String(i.ty||i.n).replace(/^(기본|추가)s*-s*/,'').trim();
+ if(CAT_OF[ty])return CAT_OF[ty];
+ if(/정신건강/.test(ty))return '정신건강';
+ if(/종검|지능|검사/.test(ty))return '검사';
+ if(/언어/.test(ty))return '언어';
+ if(/부부|가족|그룹|청소|수당/.test(ty))return '기타';
+ if(/발달|아청|교육청|방과후|심리/.test(ty))return '바우처';
+ if(/일반|성인/.test(ty))return '일반';
+ return '기타';
+}
 function slipHtml(rec){
  const c=calc(rec),[y,m]=rec.ym.split('-');
  const E='<td class="hm"></td><td class="hm"></td>';
- const row=r=>`<tr><td class="l">${esc(r.n)}</td><td class="hm">${n0(r.u)}</td><td class="hm">${+r.p}%</td><td>${n0(r.rate)}</td><td>${+r.c}</td><td class="b">${n0(r.amt)}</td></tr>`;
- const grp=(t,rows,sum,cnt)=>rows.length?`<tr class="g"><td class="l">${t}</td>${E}<td></td><td></td><td></td></tr>${rows.map(row).join('')}<tr class="s"><td class="l">${t} 소계</td>${E}<td></td><td>${cnt}</td><td>${n0(sum)}</td></tr>`:'';
- const cn=rows=>rows.reduce((s,r)=>s+(+r.c),0);
+ const row=r=>`<tr><td class="l">${esc(r.n)}${r.t===0?' <small class="hint">(비과세)</small>':''}</td><td class="hm">${n0(r.u)}</td><td class="hm">${+r.p}%</td><td>${n0(r.rate)}</td><td>${+r.c}</td><td class="b">${n0(r.amt)}</td></tr>`;
+ const all=[...c.tx,...c.nt],by={};
+ all.forEach(r=>{(by[catOf(r)]=by[catOf(r)]||[]).push(r)});
+ const body=CAT_ORDER.filter(k=>by[k]).map(k=>{const rs=by[k],cn=rs.reduce((a,r)=>a+(+r.c),0),sum=rs.reduce((a,r)=>a+r.amt,0);
+  return `<tr class="g"><td class="l">${k}</td>${E}<td></td><td>${cn}</td><td>${n0(sum)}</td></tr>${rs.map(row).join('')}`}).join('');
  return `<div class="slip">
   <div class="stt">${+y}년 ${+m}월 급여명세서</div><div class="ssub">지급일: ${esc(rec.payDate||'')}</div>
   <div class="sinfo"><div><span>성명</span><b>${esc(rec.name)}</b></div><div><span>생년월일</span><b>${esc(rec.birth||'-')}</b></div><div><span>근로기간</span><b>${esc(rec.since||'-')}</b></div></div>
   <div class="cap">지급내역</div>
   ${c.cnt?`<table class="st"><thead><tr><th class="l">구분</th><th class="hm">단가</th><th class="hm">비율</th><th>시급</th><th>회기</th><th>금액</th></tr></thead>
-  <tbody>${grp('과세',c.tx,c.T,cn(c.tx))+grp('비과세',c.nt,c.N,cn(c.nt))}
+  <tbody>${body}
   <tr class="tot"><td class="l">합계</td>${E}<td></td><td>${+c.cnt}</td><td>${n0(c.gross)}</td></tr></tbody></table>`:'<div class="emp">해당 월 지급 내역이 없습니다</div>'}
   <div class="cap" style="margin-top:12px">공제내역</div>
   <table class="st"><tbody>
@@ -625,6 +641,15 @@ function confBox(cur){
  <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm gray" data-pa="cfref">🔄 일정 기준으로 다시 계산</button><div style="flex:1"></div><button class="btn" data-pa="cfok">✔ 확인했어요</button></div>
  <div class="gmsg ok" id="rqMsg"></div></div>`;
 }
+function confAdmin(a){
+ const ym=prevYm(),m=+ym.slice(5);
+ const rows=a.people.map(p=>({p,s:a.slips.find(x=>x.name===p&&x.ym===ym)})).filter(x=>x.s&&calc(x.s).cnt>0);
+ if(!rows.length)return '';
+ const ok=rows.filter(x=>x.s.conf).length;
+ return `<div class="asec"><div class="alab">✅ ${m}월 명세서 확인 현황 <span class="hint">· ${ok}/${rows.length}명 확인 (선생님 확인은 4일까지)</span></div>
+ <div class="chips">${rows.map(x=>`<span class="cfs ${x.s.conf?'y':'n'}">${esc(x.p)} ${x.s.conf?'✅ '+dFmt(x.s.conf)+' 확인':'⏳ 미확인'}${x.s.chg?' 🔄':''}</span>`).join('')}</div>
+ <div class="hint" style="margin-top:6px">5일이 되면 첫 접속 때 일정표에서 수정된 내용이 모든 선생님 명세서에 자동으로 일괄 반영돼요. (🔄 = 그때 금액이 바뀐 명세서)</div></div>`;
+}
 function blankForm(name,y){
  const a=PM.adm,sl=a.slips.find(s=>s.name===name&&s.ym===y),cd=a.cards[name];
  if(sl)return JSON.parse(JSON.stringify(sl));
@@ -634,7 +659,7 @@ function blankForm(name,y){
 function adminRender(b,head){
  const a=PM.adm,f=PM.f,[y,m]=f.ym.split('-');
  const st=a.people.map(p=>{const s=a.slips.find(x=>x.name===p&&x.ym===f.ym);return `<button class="chip ${p===f.name?'on':''}" style="--cc:#e8829a" data-pa="loadp" data-name="${esc(p)}">${esc(p)} ${s?'<small>'+(s.conf?'✅ ':'✓ ')+n0(calc(s).net)+'</small>':'<small>미작성</small>'}</button>`}).join('');
- b.innerHTML=head('🔑 급여명세서 관리')+`
+ b.innerHTML=head('🔑 급여명세서 관리')+confAdmin(a)+`
  <div class="asec"><div class="alab">1. 월 선택</div><div class="row" style="gap:8px;flex-wrap:wrap"><input type="month" id="aYm" value="${f.ym}"><span class="hint">${+y}년 ${+m}월분 · 아래 이름을 눌러 작성</span></div>
  <div class="chips" style="margin-top:10px">${st}</div></div>
  <div class="asec" id="aEdit"><div class="alab">2. ${esc(f.name)} 님 · ${+m}월 회기 입력</div>
