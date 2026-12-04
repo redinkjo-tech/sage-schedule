@@ -96,6 +96,29 @@ function types_() {
   });
   return { by, all };
 }
+/* 내담자 유형을 바꾸면, 자동 생성된 명세서(auto)의 회기도 같이 옮긴다 (직접 고친 값은 그대로 두고 그 내담자 횟수만 이동) */
+function applyTypeChange_(co, cl, oldTy, newTy) {
+  const sh = paySh_(), n = sh.getLastRow();
+  if (n < 2 || oldTy === newTy) return 0;
+  const v = sh.getRange(2, 1, n - 1, 3).getDisplayValues();
+  const ents = entries_().filter(e => e.counselor === co && e.client === cl && e.status !== '취소' && e.status !== '결석');
+  let changed = 0;
+  v.forEach((r, i) => {
+    if (r[0] !== co || r[1] === 'card') return;
+    let rec; try { rec = JSON.parse(r[2]); } catch (e) { return; }
+    if (!rec.auto) return;
+    const items = rec.items || [];
+    const cnt = ents.filter(e => e.date.indexOf(r[1]) === 0 && !items.some(it => (it.kw || []).some(k => (e.memo || '').indexOf(k) >= 0))).length;
+    if (!cnt) return;
+    const pick = ty => ty ? items.find(it => label_(it.n) === ty) : items.find(it => it.df);
+    const a = pick(oldTy), b = pick(newTy);
+    if (!a || !b || a === b) return;
+    a.c = Math.max(0, (+a.c || 0) - cnt); b.c = (+b.c || 0) + cnt;
+    sh.getRange(i + 2, 3, 1, 2).setNumberFormat('@').setValues([[JSON.stringify(rec), new Date().toISOString()]]);
+    changed++;
+  });
+  return changed;
+}
 function reqs_() { return rows_(rqSh_(), 7).filter(r => r[0]).map(r => ({ id: r[0], name: r[1], ym: r[2], memo: r[3], created: r[4], status: r[5], reply: r[6] })); }
 function authFail_(res) { return out_({ ok: false, error: res === 'locked' ? 'locked' : 'bad' }); }
 
@@ -131,7 +154,7 @@ function genSlips_(ym) {
     });
     const total = items.reduce((s, i) => s + i.u * i.p / 100 * i.c, 0);
     if (!(total > 0)) return;
-    const rec = { name, ym, payDate: pay, birth: card.birth || '', since: card.since || '', items };
+    const rec = { name, ym, auto: 1, payDate: pay, birth: card.birth || '', since: card.since || '', items };
     rows.push([name, ym, JSON.stringify(rec), new Date().toISOString()]);
     made.push(name);
   });
@@ -187,17 +210,21 @@ function doPost(e) {
     /* --- 내담자 유형 (접속 비밀번호만 있으면 사용) --- */
     if (op === 'cl_list') { const t = types_(); return out_({ ok: true, clients: clients_(), types: t.by, all: t.all }); }
     if (op === 'cl_set') {
-      const t = types_(), sh = clSh_(), v = rows_(sh, 2), list = b.items || [b];
+      const t = types_(), sh = clSh_(), v = rows_(sh, 3), list = b.items || [b], adj = [];
       for (const it of list) {
         const co = String(it.counselor || '').trim(), cl = String(it.client || '').trim(), ty = String(it.type || '').trim();
         if (!co || !cl || cl.length > 40 || (ty && t.all.indexOf(ty) < 0)) return out_({ ok: false, error: '형식 오류' });
         let row = -1;
         for (let i = 0; i < v.length; i++) if (v[i][0] === co && v[i][1] === cl) { row = i + 2; break; }
+        const old = row > 0 ? v[row - 2][2] : '';
+        if (old === ty) continue;
+        adj.push([co, cl, old, ty]);
         if (!ty) { if (row > 0) { sh.deleteRow(row); v.splice(row - 2, 1); } continue; }
-        if (row < 0) { row = sh.getLastRow() + 1; v.push([co, cl]); }
+        if (row < 0) { row = sh.getLastRow() + 1; v.push([co, cl, ty]); } else v[row - 2][2] = ty;
         sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[co, cl, ty, new Date().toISOString()]]);
       }
-      return out_({ ok: true });
+      let n = 0; adj.forEach(a => { n += applyTypeChange_(a[0], a[1], a[2], a[3]); });
+      return out_({ ok: true, adj: n });
     }
 
     /* --- 급여명세서 --- */

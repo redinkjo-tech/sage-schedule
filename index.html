@@ -410,7 +410,7 @@ const tyList=who=>(CL.types[who]&&CL.types[who].length)?CL.types[who]:CL.all;
 const tyChips=(who,cur)=>tyList(who).map(t=>`<button type="button" class="chip ${t===cur?'on':''}" style="--cc:#6f9bc0" data-v="${esc(t)}">${esc(t)}</button>`).join('')||'<span class="hint">유형 목록을 불러오는 중…</span>';
 async function clSave(who,client,ty){
  if(!who||!client||who==='기타'||CL.map[who+'|'+client]===ty||(!ty&&!CL.map[who+'|'+client]))return;
- try{const r=await payApi({op:'cl_set',counselor:who,client,type:ty});if(r.ok){if(ty)CL.map[who+'|'+client]=ty;else delete CL.map[who+'|'+client];return true}toast('유형을 저장하지 못했습니다')}catch(e){if(e.message!=='auth')toast('유형을 저장하지 못했습니다')}
+ try{const r=await payApi({op:'cl_set',counselor:who,client,type:ty});if(r.ok){if(ty)CL.map[who+'|'+client]=ty;else delete CL.map[who+'|'+client];if(r.adj)toast('급여명세서 '+r.adj+'건에도 반영했어요');return true}toast('유형을 저장하지 못했습니다')}catch(e){if(e.message!=='auth')toast('유형을 저장하지 못했습니다')}
 }
 function ctyOpen(){
  const seen={},list=[];entries.forEach(e=>{if(e.counselor==='기타'||!e.client)return;const k=e.counselor+'|'+e.client;if(!seen[k]){seen[k]=1;list.push([e.counselor,e.client])}});
