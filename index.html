@@ -498,8 +498,9 @@ document.addEventListener('click',async ev=>{
  else if(a==='save'){
   const who=document.querySelector('#fWho .chip.on')?.dataset.v,client=$('#fClient').value.trim(),date=$('#fDate').value,time=$('#fTime').value,memo=$('#fMemo').value.trim();
   if(!client||!date||!time){toast('이름·날짜·시간을 입력해 주세요');return}
-  const typ=who==='기타'?'기타':'아동일반',stv=document.querySelector('#fSt .chip.on')?.dataset.v||'';
+  const stv=document.querySelector('#fSt .chip.on')?.dataset.v||'';
   const cty=document.querySelector('#fTy .chip.on')?.dataset.v||'';if(cty)clSave(who,client,cty);
+  const typ=who==='기타'?'기타':(cty||CL.map[who+'|'+client]||'아동일반');
   ui.who=who;
   if(ui.edit){await guard(store.upd(ui.edit,{counselor:who,type:typ,date,time,client,memo,status:stv}));closeModal()}
   else{
