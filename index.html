@@ -82,7 +82,7 @@ h3.sec{font-size:18px;margin:6px 0 12px}
 .slip table th{background:#f5efe7}.slip .tot td{font-weight:700;background:#fdf6f8}
 .slip .net{margin-top:16px;border:2px solid var(--pink);border-radius:10px;padding:14px 18px;display:flex;justify-content:space-between;font-size:18px;font-weight:700}
 .empty{color:var(--mute);text-align:center;padding:30px}
-@media(max-width:760px){.cal .ev .evc,.cal .ev .bd{display:none}.cal .ev{font-size:10px;padding:1px 2px;letter-spacing:-.4px;border-left-width:2px}.cal .ev.st-초기{font-weight:700}.day{min-height:78px;padding:3px}.ev{font-size:9.5px;padding:0 3px}.grid2{grid-template-columns:1fr}.hero h1{font-size:26px}.wrap{padding:16px 10px 50px}}
+@media(max-width:760px){.cal .ev .evc,.cal .ev .bd{display:none}.cal .ev{font-size:10px;line-height:1.2;padding:2px 2px;letter-spacing:-.4px;border-left-width:2px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.cal .ev .evt{display:block;font-size:8.5px;opacity:.65;letter-spacing:0}.cal .ev.st-초기{font-weight:700}.day{min-height:78px;padding:3px}.ev{font-size:9.5px;padding:0 3px}.grid2{grid-template-columns:1fr}.hero h1{font-size:26px}.wrap{padding:16px 10px 50px}}
 
 .shell{display:flex;min-height:100vh}
 nav{width:84px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;position:sticky;top:0;height:100vh}
@@ -430,7 +430,7 @@ function monthCal(){
  for(let d=1;d<=last;d++){
   const k=ds(y,m,d),es=by[k]||[],isT=k===dkey(today),max=es.length;
   cells+=`<div class="day ${isT?'today':''}" data-act="day" data-v="${k}"><div class="n"><span>${d}</span>${es.length?`<span class="cnt">${es.length}건</span>`:''}</div>`+
-   es.slice(0,max).map(e=>{const c=CMAP[e.counselor]?.color||'#999';return `<div class="ev st-${flag(e)}" style="--cc:${c};background:${c}1a">${esc(e.time)} ${esc(e.client)} <span class="evc" style="color:${c}">${esc(e.counselor)}</span>${badge(e)}<span class="evb"><button type="button" data-act="evab" data-id="${esc(e.id)}" title="${e.status==='결석'?'결석 취소':'결석 처리'}">${e.status==='결석'?'복원':'결석'}</button><button type="button" data-act="evdel" data-id="${esc(e.id)}" title="이 일정만 삭제">삭제</button></span></div>`}).join('')+
+   es.slice(0,max).map(e=>{const c=CMAP[e.counselor]?.color||'#999';return `<div class="ev st-${flag(e)}" style="--cc:${c};background:${c}1a"><span class="evt">${esc(e.time)}</span> ${esc(e.client)} <span class="evc" style="color:${c}">${esc(e.counselor)}</span>${badge(e)}<span class="evb"><button type="button" data-act="evab" data-id="${esc(e.id)}" title="${e.status==='결석'?'결석 취소':'결석 처리'}">${e.status==='결석'?'복원':'결석'}</button><button type="button" data-act="evdel" data-id="${esc(e.id)}" title="이 일정만 삭제">삭제</button></span></div>`}).join('')+
    (es.length>max?`<div class="more">+${es.length-max}건 더보기</div>`:'')+'</div>';
  }
  const trail=(7-(first+last)%7)%7;for(let i=0;i<trail;i++)cells+='<div class="day out"></div>';
