@@ -37,7 +37,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #f4c3d0;border-color:v
 .day.out{background:#faf8f4;cursor:default}
 .day .n{font-weight:700;font-size:12px;color:#6b6058;display:flex;justify-content:space-between}
 .day.today .n span:first-child{background:var(--pink);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}
-.ev{position:relative}.evb{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:none;gap:3px;text-decoration:none!important}.ev:hover .evb{display:inline-flex}@media(hover:none){.evb{display:inline-flex}}.evb button{font:inherit;font-size:10px;font-weight:700;line-height:1;padding:3px 6px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#6b6058;cursor:pointer;text-decoration:none}.evb button:hover{background:#fdf1f4;color:#c0504d}.ev{font-size:11px;line-height:1.35;padding:1px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--cc)}
+.ev{position:relative}.evb{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:none;gap:3px;text-decoration:none!important}.ev:hover .evb{display:inline-flex}@media(hover:none),(max-width:760px){.evb,.ev:hover .evb{display:none!important}}.evb button{font:inherit;font-size:10px;font-weight:700;line-height:1;padding:3px 6px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#6b6058;cursor:pointer;text-decoration:none}.evb button:hover{background:#fdf1f4;color:#c0504d}.ev{font-size:11px;line-height:1.35;padding:1px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--cc)}
 .ev.st-결석,.ev.st-취소{text-decoration:line-through;opacity:.5}
 .more{font-size:11px;color:var(--mute)}
 .cnt{font-size:10px;color:var(--mute);font-weight:500}
@@ -555,7 +555,7 @@ function updPrev(){
 function openDay(k){
  ui.day=k;const d=new Date(k+'T00:00'),es=entries.filter(e=>e.date===k).sort((a,b)=>a.time.localeCompare(b.time));
  openModal(`<h2>${+k.slice(5,7)}월 ${+k.slice(8)}일 (${DOW[d.getDay()]}) 상담 ${es.length}건</h2>
- ${es.length?`<table>${es.map(e=>`<tr><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b><div class="hint">${esc(tyOf(e))}${e.memo?' · '+esc(e.memo):''}</div></td><td><span style="color:${CMAP[e.counselor]?.color};font-weight:700">${esc(e.counselor)}</span>${badge(e)}</td><td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button> <button class="btn danger sm" data-act="ddel" data-id="${esc(e.id)}" data-date="${esc(e.date)}">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">등록된 상담이 없습니다.</div>'}
+ ${es.length?`<table>${es.map(e=>`<tr><td>${esc(e.time)}</td><td><b>${esc(e.client)}</b><div class="hint">${esc(tyOf(e))}${e.memo?' · '+esc(e.memo):''}</div></td><td><span style="color:${CMAP[e.counselor]?.color};font-weight:700">${esc(e.counselor)}</span>${badge(e)}</td><td class="r"><button class="btn gray sm" data-act="edit" data-id="${esc(e.id)}">수정</button> <button class="btn gray sm" data-act="dab" data-id="${esc(e.id)}" data-date="${esc(e.date)}">${e.status==='결석'?'복원':'결석'}</button> <button class="btn danger sm" data-act="ddel" data-id="${esc(e.id)}" data-date="${esc(e.date)}">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">등록된 상담이 없습니다.</div>'}
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gray" data-act="close">닫기</button><button class="btn" data-act="add" data-date="${k}">＋ 이 날 상담 등록</button></div>`);
 }
 /* ===== 이벤트 ===== */
@@ -580,6 +580,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='slot'){if(ev.target.closest('.gev'))return;const r=el.getBoundingClientRect(),hs=+el.dataset.hs,mn=Math.floor((ev.clientY-r.top)/HH*2)*30+hs*60;openModal(entryForm({date:el.dataset.date,time:pad(Math.floor(mn/60))+':'+pad(mn%60)}))}
  else if(a==='who'){ui.who=v;try{localStorage.setItem('sage_who',v)}catch(e){}render()}
  else if(a==='day'){openDay(v)}
+ else if(a==='dab'){const e=entries.find(x=>x.id===id);if(!e)return;const on=e.status==='결석';await guard(store.upd(id,{status:on?'':'결석'}));openDay(el.dataset.date)}
  else if(a==='evab'){const e=entries.find(x=>x.id===id);if(!e)return;const on=e.status==='결석';await guard(store.upd(id,{status:on?'':'결석'}));toast(e.client+' '+e.date.slice(5)+(on?' 결석을 취소했어요':' 결석으로 표시했어요'))}
  else if(a==='evdel'){const e=entries.find(x=>x.id===id);if(!e)return;if(!confirm(e.date.slice(5)+' '+e.time+' '+e.client+'('+e.counselor+') 일정 1건만 삭제할까요?'))return;await guard(store.del(id));toast('삭제했어요')}
  else if(a==='ddel'){const e=entries.find(x=>x.id===id);if(!e)return;if(!confirm(e.date.slice(5)+' '+e.time+' '+e.client+'('+e.counselor+') 일정 1건만 삭제할까요?'))return;await guard(store.del(id));openDay(el.dataset.date)}
